@@ -28,6 +28,26 @@ tuned (AGENTS.md rule 7).
   source is converted only once per render. A local adjustment's own `opacity` field (the mask strength in
   Silverazo) stays at 100; Colorazo's Op slider is `LocalValues::opacity`.
 
+## Phase 2
+
+- **Structure with a free radius.** Pure Contrast (Dynamic, 3 %), Deep Contrast (0.6 % and 3 %) and Bleach Bypass
+  (1.5 %) need "the shared structure" with another blur radius. The shared `basic::structure` has a fixed 0.6 %.
+  `filters::structure_at` uses the same formula with a free σ. It moves into `azo-core` in the next shared
+  release, together with the B&W conversion.
+- **Black & White (§6.1) is not built yet.** Its colour-filter conversion still lives in `silverazo-core`. It
+  has to move to `azo-core` first, which is a Silverazo-side change made after the user has tested branch
+  `phase0-azo-split`.
+- **Contrast pivot.** Every contrast slider in phase 2 (Detail Boost, High Key, Low Key, Pure Contrast
+  Standard) uses the shared curve around 0.5, as Global Adjustments does.
+- **Bleach Bypass, look 04 Cool.** "As 01, then `warm(−0.3)`" needs a stored value. So the filter has a
+  `warmth` parameter (−100..100, 0) that the UI may hide; look 04 sets −30.
+- **Solarization.** The 0.05 transition is a smoothstep from `th − 0.025` to `th + 0.025`. B&W mode solarises the
+  luma and blends toward the grey result.
+- **Smart Contrast.** The percentiles are taken with `select_nth` on the proxy's L. Levels are applied only when
+  `p99.5 − p0.5 > 0.01`. Without stored measurements (the plug-in), the filter measures the image it gets.
+- **Center Light.** `r` comes from the shared vignette shape: a full-strength darkening vignette maps L = 1 to
+  1 − r. Centre, size and shape therefore behave exactly like the vignette's.
+
 ## Performance targets (BUILD_PLAN §5.1)
 
 Not measured yet. Recorded here from phase 5 onward, once the app renders previews.

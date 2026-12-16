@@ -168,6 +168,17 @@ registry! {
     Global => global,
     WhiteBalance => white_balance,
     Hsl => hsl,
+    // Phase 2: tone, contrast, detail.
+    PureContrast => pure_contrast,
+    DeepContrast => deep_contrast,
+    DetailBoost => detail_boost,
+    TextureContrast => texture_contrast,
+    SmartContrast => smart_contrast,
+    HighKey => high_key,
+    LowKey => low_key,
+    CenterLight => center_light,
+    Solarize => solarize,
+    BleachBypass => bleach_bypass,
 }
 
 #[cfg(test)]

@@ -38,3 +38,24 @@ Still open:
   - White Balance
   - HSL
 - `colorazo-cli apply` / `list`.
+
+## Phase 2: filters A (tone, contrast, detail)
+- Ten of the eleven filters are built:
+  - Pure Contrast
+  - Deep Contrast
+  - Detail Boost
+  - Texture Contrast
+  - Smart Contrast
+  - High Key
+  - Low Key
+  - Center Light
+  - Solarization
+  - Bleach Bypass
+- Acceptance tests pass:
+  - Pure Contrast keeps Oklab a, b (|Δ| < 1e-3).
+  - Smart Contrast agrees at proxy and full resolution, and in tiles.
+  - High Key raises and Low Key lowers the mean L.
+  - The §6.0 checks pass for every look.
+- Presets that can now be built: 002, 004, 010, 021, 022, 027. Sample renders are in `samples/phase2/`.
+- Open: Black & White waits for the B&W conversion to move from `silverazo-core` to `azo-core` (after the user's
+  Silverazo test).

@@ -8,14 +8,24 @@
 //!
 //! plus its own tests. The `Params` structs live in [`crate::settings`].
 
+pub mod bleach_bypass;
 pub mod borders;
+pub mod center_light;
 pub mod curves;
+pub mod deep_contrast;
+pub mod detail_boost;
 pub mod film_grain;
 pub mod global;
 pub mod grain_profiles;
 pub mod haze;
+pub mod high_key;
 pub mod hsl;
+pub mod low_key;
+pub mod pure_contrast;
 pub mod selective_tones;
+pub mod smart_contrast;
+pub mod solarize;
+pub mod texture_contrast;
 pub mod vignette;
 pub mod white_balance;
 
@@ -64,6 +74,73 @@ pub fn on_l(img: &ImageE, f: impl FnOnce(&mut GrayF32)) -> ImageE {
     merge_l(img, &l0, &l, &ab)
 }
 
+/// Recomposes an image from Oklab `L` and `a, b` planes (every pixel fitted).
+pub fn compose(img: &ImageE, l: &GrayF32, ab: &[[f32; 2]]) -> ImageE {
+    let mut out = img.clone();
+    crate::space::map_indexed(&mut out, |i, _| {
+        let [a, b] = ab[i];
+        fit(from_oklab([l.data[i], a, b]))
+    });
+    out
+}
+
+/// Saturation slider: `sat(p, 1 + v/100)` per pixel, fitted. 0 leaves the image untouched.
+pub fn saturate(img: ImageE, v: f32) -> ImageE {
+    if v == 0.0 {
+        return img;
+    }
+    let k = 1.0 + v / 100.0;
+    crate::space::map_image(&img, |p| fit(crate::space::sat(p, k)))
+}
+
+/// Brightness slider: the shared brightness curve on Oklab L. 0 leaves the image untouched.
+pub fn brighten(img: ImageE, v: f32) -> ImageE {
+    if v == 0.0 {
+        return img;
+    }
+    on_l(&img, |l| {
+        azo_core::filters::basic::brightness(l, &azo_core::local::field::Field::constant(v / 100.0))
+    })
+}
+
+/// Contrast slider on Oklab L: the shared contrast curve around mid-grey (pivot 0.5).
+pub fn contrast_l(l: &mut GrayF32, v: f32) {
+    azo_core::filters::basic::contrast(l, &azo_core::local::field::Field::constant(v / 100.0), 0.5);
+}
+
+/// Silverazo's structure (`L += clamp(1.5·t·(L − gaussian(L, σ)), ±0.25)`) with a free blur radius σ in % of
+/// the short side. The shared `azo_core::filters::basic::structure` has a fixed σ of 0.6 %; this variant moves
+/// into `azo-core` with the next shared release (`docs/tuning.md`).
+pub fn structure_at(l: &mut GrayF32, t: f32, sigma_pct: f32, radii: Radii) {
+    if t == 0.0 {
+        return;
+    }
+    let blur = azo_core::blur::gaussian_blur(l, radii.px(sigma_pct, l));
+    azo_core::par::for_each_chunk_mut(&mut l.data, |start, chunk| {
+        for (j, v) in chunk.iter_mut().enumerate() {
+            let d = (1.5 * t * (*v - blur.data[start + j])).clamp(-0.25, 0.25);
+            *v = (*v + d).clamp(0.0, 1.0);
+        }
+    });
+}
+
+/// Detail extraction (BUILD_PLAN §6.17): `base = guided_filter(L, r, 0.02)`, `det = L − base`,
+/// `L' = 0.5 + (base − 0.5)·(1 − 0.4·t) + (1 + 2·t)·det`. `r_pct` = radius in % of the short side.
+pub fn detail(l: &mut GrayF32, t: f32, r_pct: f32, radii: Radii) {
+    if t == 0.0 {
+        return;
+    }
+    let r = libm::roundf(radii.px(r_pct, l)).max(1.0) as usize;
+    let base = azo_core::blur::guided_filter(l, l, r, 0.02);
+    azo_core::par::for_each_chunk_mut(&mut l.data, |start, chunk| {
+        for (j, v) in chunk.iter_mut().enumerate() {
+            let b = base.data[start + j];
+            let det = *v - b;
+            *v = (0.5 + (b - 0.5) * (1.0 - 0.4 * t) + (1.0 + 2.0 * t) * det).clamp(0.0, 1.0);
+        }
+    });
+}
+
 /// Adds a grain layer to Oklab `L` and, with `chroma > 0`, independent grain of `chroma ×` the layer's
 /// amplitude to Oklab a and b. Noise comes from canvas coordinates, so tiles and whole renders agree.
 pub fn add_grain(img: &ImageE, layer: &GrainLayer, chroma: f32, ctx: &FilterCtx) -> ImageE {
@@ -86,12 +163,7 @@ pub fn add_grain(img: &ImageE, layer: &GrainLayer, chroma: f32, ctx: &FilterCtx)
             }
         }
     }
-    let mut out = img.clone();
-    crate::space::map_indexed(&mut out, |i, _| {
-        let [a, b] = ab[i];
-        fit(from_oklab([l.data[i], a, b]))
-    });
-    out
+    compose(img, &l, &ab)
 }
 
 /// Test images and checks shared by the filter tests (BUILD_PLAN §6.0).

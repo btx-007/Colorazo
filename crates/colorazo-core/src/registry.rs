@@ -169,6 +169,7 @@ registry! {
     WhiteBalance => white_balance,
     Hsl => hsl,
     // Phase 2: tone, contrast, detail.
+    Bw => bw,
     PureContrast => pure_contrast,
     DeepContrast => deep_contrast,
     DetailBoost => detail_boost,

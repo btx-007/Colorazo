@@ -40,7 +40,8 @@ Still open:
 - `colorazo-cli apply` / `list`.
 
 ## Phase 2: filters A (tone, contrast, detail)
-- Ten of the eleven filters are built:
+- All eleven filters are built:
+  - Black & White
   - Pure Contrast
   - Deep Contrast
   - Detail Boost
@@ -57,5 +58,5 @@ Still open:
   - High Key raises and Low Key lowers the mean L.
   - The §6.0 checks pass for every look.
 - Presets that can now be built: 002, 004, 010, 021, 022, 027. Sample renders are in `samples/phase2/`.
-- Open: Black & White waits for the B&W conversion to move from `silverazo-core` to `azo-core` (after the user's
-  Silverazo test).
+- Black & White came after the Silverazo branch was merged: the B&W conversion moved to `azo-core`, and a
+  structure with a free radius was added there (Silverazo main, golden hashes unchanged).

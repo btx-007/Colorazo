@@ -31,12 +31,11 @@ tuned (AGENTS.md rule 7).
 ## Phase 2
 
 - **Structure with a free radius.** Pure Contrast (Dynamic, 3 %), Deep Contrast (0.6 % and 3 %) and Bleach Bypass
-  (1.5 %) need "the shared structure" with another blur radius. The shared `basic::structure` has a fixed 0.6 %.
-  `filters::structure_at` uses the same formula with a free σ. It moves into `azo-core` in the next shared
-  release, together with the B&W conversion.
-- **Black & White (§6.1) is not built yet.** Its colour-filter conversion still lives in `silverazo-core`. It
-  has to move to `azo-core` first, which is a Silverazo-side change made after the user has tested branch
-  `phase0-azo-split`.
+  (1.5 %) use `azo_core::filters::basic::structure_at`. It is the shared structure formula with a free blur
+  radius, added to `azo-core` for Colorazo; Silverazo's golden hashes are unchanged.
+- **Black & White.** It uses the shared B&W conversion `azo_core::filters::bw`, which was moved there from
+  `silverazo-core`. Sensitivities stay 0, since the guide's filter has only a colour filter. Brightness and
+  contrast act on the grey value, with the contrast pivot at 0.5.
 - **Contrast pivot.** Every contrast slider in phase 2 (Detail Boost, High Key, Low Key, Pure Contrast
   Standard) uses the shared curve around 0.5, as Global Adjustments does.
 - **Bleach Bypass, look 04 Cool.** "As 01, then `warm(−0.3)`" needs a stored value. So the filter has a

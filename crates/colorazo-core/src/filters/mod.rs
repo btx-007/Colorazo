@@ -10,6 +10,7 @@
 
 pub mod bleach_bypass;
 pub mod borders;
+pub mod bw;
 pub mod center_light;
 pub mod curves;
 pub mod deep_contrast;
@@ -108,20 +109,15 @@ pub fn contrast_l(l: &mut GrayF32, v: f32) {
     azo_core::filters::basic::contrast(l, &azo_core::local::field::Field::constant(v / 100.0), 0.5);
 }
 
-/// Silverazo's structure (`L += clamp(1.5·t·(L − gaussian(L, σ)), ±0.25)`) with a free blur radius σ in % of
-/// the short side. The shared `azo_core::filters::basic::structure` has a fixed σ of 0.6 %; this variant moves
-/// into `azo-core` with the next shared release (`docs/tuning.md`).
+/// The shared structure with a free blur radius (`azo_core::filters::basic::structure_at`):
+/// `L += clamp(1.5·t·(L − gaussian(L, σ)), ±0.25)`, σ = `sigma_pct` % of the short side.
 pub fn structure_at(l: &mut GrayF32, t: f32, sigma_pct: f32, radii: Radii) {
-    if t == 0.0 {
-        return;
-    }
-    let blur = azo_core::blur::gaussian_blur(l, radii.px(sigma_pct, l));
-    azo_core::par::for_each_chunk_mut(&mut l.data, |start, chunk| {
-        for (j, v) in chunk.iter_mut().enumerate() {
-            let d = (1.5 * t * (*v - blur.data[start + j])).clamp(-0.25, 0.25);
-            *v = (*v + d).clamp(0.0, 1.0);
-        }
-    });
+    azo_core::filters::basic::structure_at(
+        l,
+        &azo_core::local::field::Field::constant(t),
+        sigma_pct,
+        radii,
+    );
 }
 
 /// Detail extraction (BUILD_PLAN §6.17): `base = guided_filter(L, r, 0.02)`, `det = L − base`,

@@ -8,6 +8,7 @@ pub use azo_core::settings::Range;
 
 pub mod bleach_bypass;
 pub mod borders;
+pub mod bw;
 pub mod center_light;
 pub mod curves;
 pub mod deep_contrast;

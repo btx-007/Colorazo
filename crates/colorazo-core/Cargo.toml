@@ -1,0 +1,22 @@
+[package]
+name = "colorazo-core"
+description = "Colorazo image engine: working space, blending modes, the filter stack and every colour/effect filter (no_std + alloc capable)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["std"]
+# `std` adds multi-threading (through azo-core's rayon). Without it the crate is no_std + alloc (wasm plug-in).
+std = ["azo-core/std", "serde/std", "serde_json/std"]
+# Exact float operations from the standard library, no threads (the wasm plug-in).
+std-math = ["azo-core/std-math"]
+
+[dependencies]
+azo-core = { workspace = true }
+libm = "0.2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+serde_json = { version = "1" }

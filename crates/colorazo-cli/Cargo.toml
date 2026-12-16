@@ -1,0 +1,17 @@
+[package]
+name = "colorazo-cli"
+description = "Headless Colorazo: apply a preset or a settings file to an image (tests and batch work)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "colorazo-cli"
+path = "src/main.rs"
+
+[dependencies]
+colorazo-core = { workspace = true }
+azo-io = { workspace = true }
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+clap = { version = "4", features = ["derive"] }

@@ -9,7 +9,7 @@ env:
   # The shared azo crates come from a Silverazo checkout next to this repository (Cargo.toml path
   # dependencies) until Silverazo tags the first shared release; then Cargo.toml switches to the git tag
   # (BUILD_PLAN §2.2) and this step goes away.
-  SILVERAZO_REF: phase0-azo-split
+  SILVERAZO_REF: main
 
 jobs:
   check:

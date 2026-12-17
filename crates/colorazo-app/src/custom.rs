@@ -539,12 +539,6 @@ fn hsl_tiles(ui: &mut Ui, st: &mut PanelState, c: &mut Ctl, v: &mut Map<String, 
             }
         }
     }
-    e |= Slider::pct(
-        "Picker Radius",
-        colorazo_core::settings::PICKER_RADIUS_RANGE,
-    )
-    .unit(" px")
-    .show(ui, &mut p.picker_radius);
     if e.changed || e.committed {
         if let Value::Object(m) = serde_json::to_value(p).unwrap_or_default() {
             *v = m;

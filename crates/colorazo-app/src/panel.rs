@@ -135,9 +135,11 @@ pub fn draw_controls(
     v: &mut Map<String, Value>,
 ) -> Edit {
     let mut e = Edit::default();
-    for control in controls {
+    for (n, control) in controls.iter().enumerate() {
         let before = e;
-        match *control {
+        // Each control gets its own ID scope: two controls with the same label (or a custom widget's
+        // inner sliders) must not share an egui ID.
+        ui.push_id(n, |ui| match *control {
             Control::Slider {
                 key,
                 label,
@@ -230,7 +232,7 @@ pub fn draw_controls(
             Control::Custom { key, widget } => {
                 e |= custom::show(ui, st, c, key, widget, v);
             }
-        }
+        });
         if (e.changed || e.committed) && !(before.changed || before.committed) {
             st.selected = Some(c.uid);
         }
@@ -258,7 +260,13 @@ pub fn filters(
     let mut remove: Option<usize> = None;
     let dragging = egui::DragAndDrop::payload::<usize>(ui.ctx()).map(|p| *p);
     for i in 0..s.stack.len() {
-        let rect = section(ui, st, s, &base, i, hist, dragging, &mut remove, out);
+        // One ID scope per filter: every section has an "Opacity" slider, many share labels.
+        let uid = s.stack[i].uid;
+        let rect = ui
+            .push_id(uid, |ui| {
+                section(ui, st, s, &base, i, hist, dragging, &mut remove, out)
+            })
+            .inner;
         rects.push(rect);
     }
     if let Some(i) = remove {

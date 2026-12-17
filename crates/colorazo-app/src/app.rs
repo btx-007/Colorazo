@@ -45,7 +45,7 @@ struct Doc {
 }
 
 /// Screenshot mode for documentation and checks (`COLORAZO_SCREENSHOT=out.png`, optional
-/// `COLORAZO_PRESET=014` and `COLORAZO_SELECT=1`, the 0-based section whose on-image tools to show): opens the
+/// `COLORAZO_PRESET=014` (or a recipe) and `COLORAZO_SELECT=1`, the 0-based section whose on-image tools to show): opens the
 /// image given on the command line, applies the preset, waits for the full preview, saves a screenshot of
 /// the window and quits.
 struct Demo {
@@ -698,9 +698,12 @@ impl ColorazoApp {
         match d.stage {
             0 if self.doc.is_some() => {
                 if let Some(q) = &d.preset {
-                    if let Some(s) =
-                        colorazo_core::presets::builtin::find(q).and_then(|p| p.build().ok())
-                    {
+                    // A preset number or name, or else a recipe such as `hsl(Blue Sky) + curves(01)`.
+                    let built = match colorazo_core::presets::builtin::find(q) {
+                        Some(p) => p.build().ok(),
+                        None => colorazo_core::presets::builtin::parse_recipe(q).ok(),
+                    };
+                    if let Some(s) = built {
                         self.settings = s;
                         self.history.commit("Preset", &self.settings);
                         self.request_preview(false);

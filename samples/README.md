@@ -8,3 +8,5 @@ after its preset number (`preset_<n>.jpg`); `colorazo-cli list` shows the names.
 - `phase4/`: light, softness and film presets (002, 003, 012, 013, 020, 023–026, 028–034, 039).
 - `phase5/`: screenshots of the app (`COLORAZO_SCREENSHOT=<file> COLORAZO_PRESET=<n> COLORAZO_SELECT=<section>
   colorazo <image>`): preset 009 with the gradient tools, preset 014 with the Color Grading wheel.
+- `phase6/`: the left panel: presets with thumbnails (preset 028 applied), and the Filters list with the
+  Black & White look thumbnails (`COLORAZO_FOLD=categories,presets COLORAZO_LOOKS=bw`).

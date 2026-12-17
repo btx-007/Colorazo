@@ -146,3 +146,20 @@ is being dragged.
 - **Picker radius.** The radius is set in screen points and converted to image pixels at the current zoom.
 - The hue range editor is copied from Silverazo's colour-range editor. Moving it into `azo-ui` is a later change in
   the Silverazo repo.
+
+## Phase 6 (presets, filters list)
+
+- **Filter categories.** §8.2 names nine categories but does not assign the filters. The assignment is in
+  `presets/filter_categories.rs`; every filter has at least one category, and every category has at least three
+  filters (tested).
+- **Presets without local adjustments.** In Colorazo, local adjustments belong to a filter. A preset saved
+  without "Include local adjustments" therefore applies its filters with none. Silverazo instead keeps the
+  image's current adjustments, which Colorazo can't do because they hang on filters the preset may not have.
+- **Last Edits.** Saving and exporting arrive in phase 8. Until then, Last Edits records the stack of an image
+  when another image is opened and when the app closes (only if the stack is not empty).
+- **Look thumbnails** show the current stack with that look added at the bottom, like the hover preview. They
+  are rendered at 240 px with their own stack cache, so the looks of one filter share the work of the stack
+  above.
+- **Look names.** The Filters list shows looks as "01 Neutral", numbered as in the looks menu (§8.3).
+- **Screenshot mode** gained `COLORAZO_FOLD=<sections>` and `COLORAZO_LOOKS=<filter id>` for documentation
+  screenshots. It never writes the user's library or preferences.

@@ -1,12 +1,17 @@
 //! The Colorazo window (BUILD_PLAN §9): menu bar, toolbar, image view with compare modes, right panel
 //! (histogram and the Filters stack), bottom bar. Pixel work runs in the render worker (`render.rs`).
 //!
-//! Phase 5 covers the editor itself. The left panel (presets, filters list, history) is phase 6, local
-//! adjustments phase 7, saving and the PhotoCraft link phase 8.
+//! Left panel (presets, filters list, Last Edits, history) since phase 6; local adjustments are phase 7,
+//! saving and the PhotoCraft link phase 8.
 
 use crate::custom::hsl_channel_of;
 use crate::i18n::{tr, trf};
+use crate::left::{
+    self, LeftAction, LeftIn, LeftOut, LeftState, SavePresetDialog, SaveResult, Thumbs,
+};
+use crate::library::{safe_file_name, Library};
 use crate::panel::{self, PanelOut, PanelState, Tool};
+use crate::prefs::Prefs;
 use crate::render::{self, Display, Done, Histogram, Job, Source};
 use crate::tools::{self, Geo};
 use azo_ui::history::History;
@@ -103,6 +108,13 @@ pub struct ColorazoApp {
     loading: bool,
     toasts: Vec<Toast>,
     demo: Option<Demo>,
+    left: LeftState,
+    library: Library,
+    prefs: Prefs,
+    thumbs: Thumbs,
+    save_dialog: Option<SavePresetDialog>,
+    /// Hover previews asked for by either panel this frame.
+    frame_hover: Option<Settings>,
     ctx: egui::Context,
 }
 
@@ -136,6 +148,12 @@ impl ColorazoApp {
             loading: false,
             toasts: Vec::new(),
             demo: Demo::from_env(),
+            left: LeftState::default(),
+            library: Library::load(),
+            prefs: Prefs::load(),
+            thumbs: Thumbs::default(),
+            save_dialog: None,
+            frame_hover: None,
             ctx,
         };
         if let Some(f) = files.into_iter().next() {
@@ -188,7 +206,10 @@ impl ColorazoApp {
     }
 
     fn set_image(&mut self, name: String, image: Arc<ImageE>) {
+        // Until saving arrives (phase 8), Last Edits remembers the stack of each image that is replaced.
+        self.record_last_edit();
         let src = Arc::new(Source::new(self.next_image_id, image));
+        self.thumbs.reset(src.image_id);
         self.next_image_id += 1;
         let p = &src.proxy;
         let original_tex = self.ctx.load_texture(
@@ -240,6 +261,191 @@ impl ColorazoApp {
             }
             self.history.commit(label, &self.settings);
         }
+    }
+
+    /// Remembers the current stack in Last Edits (when it does something).
+    fn record_last_edit(&mut self) {
+        if self.doc.is_some() && !self.settings.stack.is_empty() && self.demo.is_none() {
+            self.library.record_last_edit(&self.settings);
+            self.save_library();
+        }
+    }
+
+    fn save_library(&mut self) {
+        if self.demo.is_some() {
+            return; // screenshot mode never writes the user's files
+        }
+        if let Err(e) = self.library.save() {
+            self.toast(trf("toast.save_failed", &[&format!("{e:#}")]), true);
+        }
+    }
+
+    fn save_prefs(&mut self) {
+        if self.demo.is_some() {
+            return;
+        }
+        if let Err(e) = self.prefs.save() {
+            self.toast(trf("toast.save_failed", &[&format!("{e:#}")]), true);
+        }
+    }
+
+    /// Applies whole settings from the left panel (a preset, a filter with a look, a Last Edit) as one
+    /// history step.
+    fn apply(&mut self, label: &str, s: Settings) {
+        self.settings = s;
+        self.panel.tool = None;
+        if self
+            .panel
+            .selected
+            .is_some_and(|u| self.settings.find(u).is_none())
+        {
+            self.panel.selected = None;
+        }
+        self.edited(panel::clicked(), label);
+    }
+
+    /// Reacts to what the left panel asked for.
+    fn left_out(&mut self, out: LeftOut) {
+        if let Some(h) = out.hover {
+            self.frame_hover = Some(h);
+        }
+        if let Some((label, s)) = out.apply {
+            self.apply(&label, s);
+        }
+        if out.library_changed {
+            self.save_library();
+        }
+        if out.prefs_changed {
+            self.save_prefs();
+        }
+        for a in out.actions {
+            self.left_action(a);
+        }
+    }
+
+    fn left_action(&mut self, a: LeftAction) {
+        match a {
+            LeftAction::SavePreset => self.save_dialog = Some(SavePresetDialog::default()),
+            LeftAction::Import => self.import_presets(),
+            LeftAction::ExportAll(imported) => {
+                let Some(dir) = rfd::FileDialog::new().pick_folder() else {
+                    return;
+                };
+                match self.library.export_all(imported, &dir) {
+                    Ok(n) => self.toast(trf("toast.exported_presets", &[&n]), false),
+                    Err(e) => self.toast(format!("{e:#}"), true),
+                }
+            }
+            LeftAction::ExportPreset(id) => {
+                let Some(p) = self.library.user(&id) else {
+                    return;
+                };
+                let Some(path) = rfd::FileDialog::new()
+                    .add_filter(tr("dialog.presets"), &["json"])
+                    .set_file_name(format!("{}.json", safe_file_name(&p.file.name)))
+                    .save_file()
+                else {
+                    return;
+                };
+                match self.library.export(&id, &path) {
+                    Ok(()) => self.toast(trf("toast.exported_presets", &[&1]), false),
+                    Err(e) => self.toast(format!("{e:#}"), true),
+                }
+            }
+            LeftAction::UpdatePreset(id) => {
+                if self.library.update(&id, &self.settings) {
+                    self.save_library();
+                    self.toast(tr("toast.preset_updated"), false);
+                }
+            }
+            LeftAction::SelectHistory(i) => {
+                if let Some(s) = self.history.select(i) {
+                    self.settings = s;
+                    self.request_preview(false);
+                }
+            }
+            LeftAction::RemoveLastEdit(i) => {
+                self.library.remove_last_edit(i);
+                self.save_library();
+            }
+        }
+    }
+
+    fn import_presets(&mut self) {
+        let Some(paths) = rfd::FileDialog::new()
+            .add_filter(tr("dialog.presets"), &["json"])
+            .pick_files()
+        else {
+            return;
+        };
+        let (n, errors) = self.library.import(&paths);
+        self.save_library();
+        if n > 0 {
+            self.left.category = "p:imported".into();
+            self.toast(trf("toast.imported_presets", &[&n]), false);
+        }
+        for e in errors {
+            self.toast(e, true);
+        }
+    }
+
+    /// The Save Preset dialog, while open.
+    fn save_preset_dialog(&mut self, ctx: &egui::Context) {
+        let Some(d) = self.save_dialog.as_mut() else {
+            return;
+        };
+        match d.show(ctx, &self.library) {
+            SaveResult::Open => {}
+            SaveResult::Cancel => self.save_dialog = None,
+            SaveResult::Save {
+                name,
+                include_local,
+            } => {
+                self.save_dialog = None;
+                match self
+                    .library
+                    .save_preset(&name, &self.settings, include_local)
+                {
+                    Ok(id) => {
+                        self.left.current = Some(format!("u:{id}"));
+                        self.left.category = "p:custom".into();
+                        self.save_library();
+                        self.toast(trf("toast.preset_saved", &[&name]), false);
+                    }
+                    Err(e) => self.toast(format!("{e:#}"), true),
+                }
+            }
+        }
+    }
+
+    /// Sends the thumbnails the left panel asked for to the render worker.
+    fn queue_thumbs(&mut self) {
+        let wanted = std::mem::take(&mut self.thumbs.wanted);
+        let Some(doc) = &self.doc else { return };
+        for (key, h, settings) in wanted {
+            self.thumbs.mark_queued(&key, h);
+            let _ = self.job_tx.send(Job::Thumb {
+                src: doc.src.clone(),
+                key: Thumbs::job_key(&key, h),
+                settings,
+            });
+        }
+    }
+
+    fn left_panel(&mut self, ui: &mut egui::Ui) {
+        let input = LeftIn {
+            settings: &self.settings,
+            history: &self.history,
+        };
+        let out = left::show(
+            ui,
+            &mut self.left,
+            &mut self.library,
+            &mut self.prefs,
+            &mut self.thumbs,
+            &input,
+        );
+        self.left_out(out);
     }
 
     fn set_hover(&mut self, h: Option<Settings>) {
@@ -299,6 +505,16 @@ impl ColorazoApp {
                     }
                 }
                 Done::Sample { target, value } => self.picked(target, value),
+                Done::Thumb {
+                    image_id,
+                    key,
+                    image,
+                } => {
+                    let tex =
+                        self.ctx
+                            .load_texture("thumb", image.color_image(), TextureOptions::LINEAR);
+                    self.thumbs.done(image_id, &key, tex);
+                }
                 Done::Tile {
                     generation,
                     region,
@@ -426,6 +642,15 @@ impl ColorazoApp {
                 if ui.button(tr("menu.open")).clicked() {
                     ui.close();
                     self.open_dialog();
+                }
+                ui.separator();
+                if ui.button(tr("left.menu.save")).clicked() {
+                    ui.close();
+                    self.save_dialog = Some(SavePresetDialog::default());
+                }
+                if ui.button(tr("left.menu.import")).clicked() {
+                    ui.close();
+                    self.import_presets();
                 }
                 ui.separator();
                 if ui.button(tr("menu.quit")).clicked() {
@@ -561,8 +786,10 @@ impl ColorazoApp {
         ui.heading(tr("panel.filters"));
         let hist = self.doc.as_ref().and_then(|d| d.histogram.clone());
         let mut out = PanelOut::default();
+        let save_h = 34.0;
         egui::ScrollArea::vertical()
             .auto_shrink(false)
+            .max_height(ui.available_height() - save_h)
             .show(ui, |ui| {
                 panel::filters(
                     ui,
@@ -572,9 +799,21 @@ impl ColorazoApp {
                     &mut out,
                 );
             });
-        self.set_hover(out.hover);
+        if out.hover.is_some() {
+            self.frame_hover = out.hover;
+        }
         let (e, label) = (out.edit, out.label);
         self.edited(e, &label);
+        ui.separator();
+        if ui
+            .add_sized(
+                [ui.available_width(), 24.0],
+                egui::Button::new(tr("left.menu.save")),
+            )
+            .clicked()
+        {
+            self.save_dialog = Some(SavePresetDialog::default());
+        }
     }
 
     fn image_view(&mut self, ui: &mut egui::Ui) {
@@ -709,12 +948,30 @@ impl ColorazoApp {
                         self.request_preview(false);
                     }
                 }
+                // Left panel: sections to fold (`COLORAZO_FOLD=categories,presets`) and a filter whose
+                // looks to unfold (`COLORAZO_LOOKS=vignette`).
+                if let Ok(fold) = std::env::var("COLORAZO_FOLD") {
+                    for id in ["categories", "presets", "filters", "last_edits", "history"] {
+                        if fold.split(',').any(|f| f.trim() == id) {
+                            self.left.toggle(id);
+                        }
+                    }
+                }
+                if let Ok(id) = std::env::var("COLORAZO_LOOKS") {
+                    self.left.looks_open = colorazo_core::FilterKind::ALL
+                        .iter()
+                        .copied()
+                        .find(|k| k.id() == id);
+                }
                 if let Some(i) = d.select {
                     self.panel.selected = self.settings.stack.get(i).map(|f| f.uid);
                 }
                 d.stage = 1;
             }
-            1 if self.shown_generation == self.generation && !self.needs_full => {
+            1 if self.shown_generation == self.generation
+                && !self.needs_full
+                && self.thumbs.idle() =>
+            {
                 d.frames += 1;
                 // A few frames so the texture and layout settle.
                 if d.frames > 5 {
@@ -755,6 +1012,10 @@ pub fn is_image(p: &Path) -> bool {
 }
 
 impl eframe::App for ColorazoApp {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.record_last_edit();
+    }
+
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.handle_messages();
         self.demo_tick(ctx);
@@ -773,11 +1034,23 @@ impl eframe::App for ColorazoApp {
         egui::Panel::bottom("status")
             .exact_size(30.0)
             .show(ui, |ui| self.bottom_bar(ui));
+        egui::Panel::left("left")
+            .exact_size(300.0)
+            .resizable(false)
+            .show(ui, |ui| self.left_panel(ui));
         egui::Panel::right("right")
             .exact_size(360.0)
             .resizable(false)
             .show(ui, |ui| self.right_panel(ui));
         egui::CentralPanel::no_frame().show(ui, |ui| self.image_view(ui));
+        // Leaving every hovered entry (`None`) renders the current settings again.
+        let h = self.frame_hover.take();
+        self.set_hover(h);
+        let mut out = LeftOut::default();
+        left::dialogs(&ctx, &mut self.left, &mut self.library, &mut out);
+        self.left_out(out);
+        self.save_preset_dialog(&ctx);
+        self.queue_thumbs();
         self.toasts(&ctx);
     }
 }

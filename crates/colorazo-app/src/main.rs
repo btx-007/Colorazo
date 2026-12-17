@@ -6,7 +6,10 @@
 mod app;
 mod custom;
 mod i18n;
+mod left;
+mod library;
 mod panel;
+mod prefs;
 mod render;
 mod tools;
 

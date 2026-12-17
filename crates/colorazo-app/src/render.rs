@@ -1,7 +1,9 @@
 //! Background renderer (BUILD_PLAN §5.1, §9).
 //!
 //! The UI sends jobs; the worker keeps only the newest job of each kind and handles them in priority
-//! order: preview → sample → 1:1 detail tile. Previews and tiles of an older generation are dropped.
+//! order: preview → sample → 1:1 detail tile → thumbnails. Previews and tiles of an older generation are
+//! dropped. Thumbnails (presets, looks, Last Edits) queue up in order and are rendered one at a time, so a
+//! preview never waits for more than one of them.
 //!
 //! Each preview size (the 1600 px proxy, and the small proxy used while a slider is dragged) keeps its
 //! own stack cache (`colorazo_core::cache`): dragging a slider of filter k restarts from the cached
@@ -19,6 +21,8 @@ use std::time::Instant;
 pub const PROXY_LONG_EDGE: u32 = 1600;
 /// Long edge of the smaller proxy used while a slider is dragged.
 pub const SMALL_LONG_EDGE: u32 = 800;
+/// Long edge of the thumbnails in the left panel.
+pub const THUMB_LONG_EDGE: u32 = 240;
 
 /// An 8-bit RGB display image.
 #[derive(Clone)]
@@ -84,17 +88,21 @@ pub struct Source {
     pub proxy: Arc<ImageE>,
     /// Smaller proxy used while a slider is dragged.
     pub small: Arc<ImageE>,
+    /// Thumbnail-sized copy.
+    pub thumb: Arc<ImageE>,
 }
 
 impl Source {
     pub fn new(image_id: u64, full: Arc<ImageE>) -> Self {
         let proxy = Arc::new(full.downscale_to(PROXY_LONG_EDGE));
         let small = Arc::new(full.downscale_to(SMALL_LONG_EDGE));
+        let thumb = Arc::new(small.downscale_to(THUMB_LONG_EDGE));
         Self {
             image_id,
             full,
             proxy,
             small,
+            thumb,
         }
     }
 }
@@ -136,6 +144,12 @@ pub enum Job {
         settings: Settings,
         region: Region,
     },
+    /// A left-panel thumbnail; `key` comes back unchanged.
+    Thumb {
+        src: Arc<Source>,
+        key: String,
+        settings: Settings,
+    },
 }
 
 pub enum Done {
@@ -154,6 +168,11 @@ pub enum Done {
         generation: u64,
         region: Region,
         after: Display,
+    },
+    Thumb {
+        image_id: u64,
+        key: String,
+        image: Display,
     },
 }
 
@@ -190,6 +209,7 @@ impl Lane {
 struct Worker {
     proxy: Lane,
     small: Lane,
+    thumb: Lane,
     latest_generation: u64,
 }
 
@@ -198,6 +218,7 @@ impl Worker {
         Self {
             proxy: Lane::new(),
             small: Lane::new(),
+            thumb: Lane::new(),
             latest_generation: 0,
         }
     }
@@ -233,6 +254,12 @@ impl Worker {
         prefix.stack.truncate(before);
         let img = self.proxy.render(src, &src.proxy, &prefix);
         sample_mean(&img, src.full.w, at, radius, kind)
+    }
+
+    /// A thumbnail. Its lane keeps its own stack cache, so the looks of one filter (the current stack
+    /// plus that filter) share the work of the stack above.
+    fn thumb(&mut self, src: &Source, s: &Settings) -> Display {
+        Display::of(&self.thumb.render(src, &src.thumb, s))
     }
 
     fn tile(&mut self, src: &Source, s: &Settings, region: Region) -> Display {
@@ -298,6 +325,7 @@ struct Queue {
     preview: Option<Job>,
     sample: Option<Job>,
     tile: Option<Job>,
+    thumbs: std::collections::VecDeque<Job>,
 }
 
 impl Queue {
@@ -306,11 +334,21 @@ impl Queue {
             Job::Preview { .. } => self.preview = Some(job),
             Job::Sample { .. } => self.sample = Some(job),
             Job::Tile { .. } => self.tile = Some(job),
+            Job::Thumb { src, .. } => {
+                // Thumbnails of an image that is no longer open are dropped.
+                let id = src.image_id;
+                self.thumbs
+                    .retain(|j| matches!(j, Job::Thumb { src, .. } if src.image_id == id));
+                self.thumbs.push_back(job);
+            }
         }
     }
 
     fn is_empty(&self) -> bool {
-        self.preview.is_none() && self.sample.is_none() && self.tile.is_none()
+        self.preview.is_none()
+            && self.sample.is_none()
+            && self.tile.is_none()
+            && self.thumbs.is_empty()
     }
 
     fn next(&mut self) -> Option<Job> {
@@ -318,6 +356,7 @@ impl Queue {
             .take()
             .or_else(|| self.sample.take())
             .or_else(|| self.tile.take())
+            .or_else(|| self.thumbs.pop_front())
     }
 }
 
@@ -380,6 +419,11 @@ pub fn spawn(on_done: impl Fn() + Send + 'static) -> (Sender<Job>, Receiver<Done
                             after: w.tile(&src, &settings, region),
                         }
                     }
+                    Some(Job::Thumb { src, key, settings }) => Done::Thumb {
+                        image_id: src.image_id,
+                        key,
+                        image: w.thumb(&src, &settings),
+                    },
                     None => continue,
                 };
                 if done_tx.send(done).is_err() {
@@ -439,6 +483,37 @@ mod tests {
         for (a, b) in v.iter().zip(lin3([0.2, 0.4, 0.6])) {
             assert!((a - b).abs() < 1e-6);
         }
+    }
+
+    /// Thumbnails queue in order and a preview jumps ahead of them.
+    #[test]
+    fn preview_jumps_the_thumbnail_queue() {
+        let src = Arc::new(source(40, 30));
+        let mut q = Queue::default();
+        for k in ["a", "b"] {
+            q.put(Job::Thumb {
+                src: src.clone(),
+                key: k.into(),
+                settings: Settings::default(),
+            });
+        }
+        q.put(Job::Preview {
+            generation: 1,
+            src: src.clone(),
+            settings: Settings::default(),
+            small: false,
+        });
+        assert!(matches!(q.next(), Some(Job::Preview { .. })));
+        assert!(matches!(q.next(), Some(Job::Thumb { key, .. }) if key == "a"));
+        // A thumbnail of another image drops the queued ones of the old image.
+        let other = Arc::new(Source::new(2, src.full.clone()));
+        q.put(Job::Thumb {
+            src: other,
+            key: "c".into(),
+            settings: Settings::default(),
+        });
+        assert!(matches!(q.next(), Some(Job::Thumb { key, .. }) if key == "c"));
+        assert!(q.is_empty());
     }
 
     /// The pipette of filter k sees the output of the filters above it, not its own result.

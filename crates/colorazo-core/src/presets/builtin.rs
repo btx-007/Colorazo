@@ -297,6 +297,17 @@ pub const PRESETS: &[BuiltinPreset] = &[
     ),
 ];
 
+/// Name of the "All Built-in" category, which lists every preset.
+pub const ALL_BUILTIN: &str = "All Built-in";
+
+/// The presets of a category (`ALL_BUILTIN` gives all 40), in number order.
+pub fn in_category(category: &str) -> Vec<&'static BuiltinPreset> {
+    PRESETS
+        .iter()
+        .filter(|p| category == ALL_BUILTIN || p.categories.contains(&category))
+        .collect()
+}
+
 /// A preset by number, name or both: "014", "14", "Teal & Orange", "014 Teal & Orange" (case-insensitive).
 pub fn find(query: &str) -> Option<&'static BuiltinPreset> {
     let q = query.trim();
@@ -388,6 +399,37 @@ fn parse_blend(m: &str) -> Option<(BlendMode, f32)> {
 mod tests {
     use super::*;
     use crate::registry::FilterParams;
+
+    /// Phase 6 acceptance: the category counts of §8.1 ("All Built-in" lists all 40; 000 Neutral is in no
+    /// other category).
+    #[test]
+    fn category_counts() {
+        let counts: alloc::vec::Vec<(&str, usize)> = CATEGORIES
+            .iter()
+            .map(|c| {
+                (
+                    *c,
+                    PRESETS.iter().filter(|p| p.categories.contains(c)).count(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            counts,
+            [
+                (BASIC, 9),
+                (ARCH, 5),
+                (COLOR, 9),
+                (CONTRAST, 7),
+                (CREATIVE, 11),
+                (LANDSCAPE, 9),
+                (PORTRAIT, 6),
+                (VINTAGE, 7),
+                (BW, 5),
+            ]
+        );
+        assert_eq!(in_category(ALL_BUILTIN).len(), 40);
+        assert_eq!(in_category(VINTAGE).len(), 7);
+    }
 
     #[test]
     fn numbers_are_000_to_039() {

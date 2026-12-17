@@ -113,3 +113,30 @@ Still open:
   - undo/redo, open by menu, command line or drag & drop; English, Spanish and German texts.
 - Speed (bench): dragging a slider of the last of 8 filters on a 24 MP image redraws in 6 ms (158 fps; target
   15 fps). Screenshots are in `samples/phase5/`.
+
+## Phase 6: presets, filters list, looks (2026-12-17)
+
+- Engine: the `colorazo-preset` file format (`presets/file.rs`), the filter categories
+  (`presets/filter_categories.rs`) and the category count test of §8.1 (Basic 9, Architecture 5, Color 9,
+  Contrast 7, Creative 11, Landscape 9, Portrait 6, Vintage 7, Black & White 5; All Built-in 40).
+- Left panel, adapted from Silverazo: search over presets and filters, Categories (built-in and personal),
+  Presets with thumbnails, favourites and recently used, Last Edits, History, and the dialogs to rename, delete
+  and create categories.
+- **Filters list:** all 63 filters in alphabetical order, with nine category chips plus Favourites and
+  Recently used. A click on a name adds the filter with its default look, and hovering previews it at the
+  bottom of the stack. The chevron opens look thumbnails rendered from the open image: a click adds that look,
+  the bookmark makes it the default (kept in `prefs.json`), and the star marks a favourite.
+- Save Preset (button under the stack, File menu), Import, Export (one preset or all), Update preset.
+- Acceptance tests pass:
+  - the category counts;
+  - export → import gives identical Settings;
+  - the default look decides what a click on the filter name adds;
+  - the default look survives a restart (prefs file round trip).
+- Screenshots are in `samples/phase6/`.
+
+## Ideas for after phase 10
+
+- **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their
+  surroundings (difference to a blurred copy at a chosen size, above a threshold) and push them further:
+  burn the dark ones and dodge the bright ones, with separate strengths and soft edges. Planned as filter 64,
+  with its own looks and tests.

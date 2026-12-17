@@ -435,8 +435,17 @@ mod tests {
             Err(PresetError::Syntax(_))
         ));
         assert_eq!(
-            parse_recipe("color_grading(03)"),
-            Err(PresetError::MissingFilter("color_grading".into()))
+            parse_recipe("night(01)"),
+            Err(PresetError::MissingFilter("night".into()))
+        );
+        // Gradient sliders are flattened into the filter's keys.
+        let s = parse_recipe("grad_nd{shift: 20, rotation: 10}").unwrap();
+        let FilterParams::GradNd(g) = &s.stack[0].params else {
+            panic!()
+        };
+        assert_eq!(
+            (g.upper, g.gradient.shift, g.gradient.rotation),
+            (-50.0, 20.0, 10.0)
         );
         assert_eq!(
             parse_recipe("vignette(lens_darken_soft)").unwrap().stack[0].look,

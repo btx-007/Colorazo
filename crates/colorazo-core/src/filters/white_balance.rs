@@ -81,6 +81,20 @@ mod tests {
         check_looks_on_extremes(FilterKind::WhiteBalance);
     }
 
+    /// BUILD_PLAN §12 phase 3: a picked grey patch becomes neutral, |a|, |b| < 0.005 in Oklab.
+    #[test]
+    fn picked_grey_patch_is_neutral_in_oklab() {
+        for cast in [[0.5, 0.4, 0.25], [0.2, 0.25, 0.35], [0.7, 0.75, 0.6]] {
+            let img = flat(4, 4, enc3(cast));
+            let p = Params {
+                picked: Some(cast),
+                ..Params::default()
+            };
+            let [_, a, b] = crate::space::oklab(run(&FilterParams::WhiteBalance(p), &img).data[0]);
+            assert!(a.abs() < 0.005 && b.abs() < 0.005, "{cast:?}: {a} {b}");
+        }
+    }
+
     #[test]
     fn picked_colour_becomes_neutral() {
         let cast = [0.5, 0.4, 0.25];

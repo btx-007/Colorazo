@@ -60,3 +60,21 @@ Still open:
 - Presets that can now be built: 002, 004, 010, 021, 022, 027. Sample renders are in `samples/phase2/`.
 - Black & White came after the Silverazo branch was merged: the B&W conversion moved to `azo-core`, and a
   structure with a free radius was added there (Silverazo main, golden hashes unchanged).
+
+## Phase 3: filters B (colour)
+- All 26 colour filters are built:
+  - Color Grading, Colorize, Color Overlay, Color Contrast, Vibrance & Warmth
+  - Two-Color Filter, Two-Color Custom
+  - Graduated Color, Fog, ND, Custom
+  - Light Balance, Skylight, Sunlight, Polarizer
+  - Remove Color Cast, White Cleaner
+  - Foliage, Autumn Warmth, Cross Processing, Duotone
+  - Paper Toner, Paper & Ink, Style Toner, Infrared
+- Fog (phase 4) came along, because Graduated Fog uses it.
+- Acceptance tests pass:
+  - Color Grading with all saturations 0 is the identity.
+  - The balance does nothing with Global only.
+  - Graduated ND keeps the hue.
+  - White Balance makes a picked grey neutral (|a|, |b| < 0.005).
+  - Remove Color Cast removes at least 90 % of a grey card's cast.
+- 24 of the 40 presets can now be built. Sample renders are in `samples/phase3/`.

@@ -47,6 +47,30 @@ tuned (AGENTS.md rule 7).
 - **Center Light.** `r` comes from the shared vignette shape: a full-strength darkening vignette maps L = 1 to
   1 − r. Centre, size and shape therefore behave exactly like the vignette's.
 
+## Phase 3
+
+- **Fog was built early.** Graduated Fog is "the Fog result of §6.26 mixed by G", so Fog (a phase 4 filter) came
+  with it. Graduated Fog uses Fog's default brightness (85) and no tint.
+- **Gradient sliders.** `blend`, `shift` and `rotation` live in one shared `GradientParams` struct, flattened into
+  each filter's JSON keys (`grad_nd{shift: 20}` works). `G` is measured on the whole canvas, so tiles agree.
+- **Graduated Custom strength.** Each colour's strength sets both its saturation (`0.8·t`, the Two-Color Custom
+  scale) and how much of it is applied. At 0 the colour does nothing.
+- **Colorize, Multiply.** "Brightened by 1/Y(c)·0.5" is read as multiplying by the colour scaled to luma 1
+  (`p·c/Y(c)`), so the tint does not darken the image.
+- **Foliage, leaf colours.** Above 50 turns leaves toward yellow-green (a lower HSV hue), below 50 toward
+  blue-green. Golden moves the HSV hue toward 70° by at most `30°·w`.
+- **Autumn Warmth** moves the HSV hue (the foliage mask is defined on HSV).
+- **Paper Toner** converts with the linear luminance (encoded), then uses the shared toning engine with the
+  shared toning table (17 tonings; "Neutral" is not a look).
+- **Style Toner** uses the film model's split tint: soft light with `hue_rgb(h, 1)`, weighted by `amount·wS/wH`
+  of Oklab L.
+- **Polarizer.** The sky mask is multiplied by the colour weight `smooth(0.05, 0.2, s)` (the §6.0 rule), so grey
+  clouds are not darkened. The per-pixel contrast uses the shared contrast curve.
+- **Remove Color Cast** is marked plug-in safe; the plug-in will offer Picked mode only. Auto measures on the
+  proxy, with its own measurement as a fallback.
+- **Infrared:** the glow (`screen(ir, blur)·tg`) is read as `lerp(ir, screen(ir, blur(ir, 1.5 %)), tg)` and acts
+  in every method.
+
 ## Performance targets (BUILD_PLAN §5.1)
 
 Not measured yet. Recorded here from phase 5 onward, once the app renders previews.

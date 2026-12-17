@@ -315,6 +315,23 @@ pub fn merge_l(img: &ImageE, l_old: &GrayF32, l_new: &GrayF32, ab: &[[f32; 2]]) 
     out
 }
 
+/// Encoded pixel from HSV (hue degrees, saturation and value 0..1): the inverse of [`hsv`].
+pub fn hsv_to_rgb(h: f32, s: f32, v: f32) -> [f32; 3] {
+    let h = wrap360(h) / 60.0;
+    let c = |n: f32| {
+        let k = (n + h) % 6.0;
+        v - v * s * clamp01(k.min(4.0 - k).min(1.0))
+    };
+    [c(5.0), c(3.0), c(1.0)]
+}
+
+/// The pixel with its HSV hue set to `h` (saturation and value kept).
+#[inline]
+pub fn with_hsv_hue(p: [f32; 3], h: f32) -> [f32; 3] {
+    let (_, s, v) = hsv(p);
+    hsv_to_rgb(h, s, v)
+}
+
 /// One channel of an image as a gray image.
 pub fn channel(img: &ImageF32, c: usize) -> GrayF32 {
     GrayF32 {

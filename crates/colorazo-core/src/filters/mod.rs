@@ -8,33 +8,60 @@
 //!
 //! plus its own tests. The `Params` structs live in [`crate::settings`].
 
+pub mod autumn;
+pub mod bicolor;
+pub mod bicolor_custom;
 pub mod bleach_bypass;
 pub mod borders;
 pub mod bw;
 pub mod center_light;
+pub mod color_contrast;
+pub mod color_grading;
+pub mod color_overlay;
+pub mod colorize;
+pub mod cross_process;
 pub mod curves;
 pub mod deep_contrast;
 pub mod detail_boost;
+pub mod duotone;
 pub mod film_grain;
+pub mod fog;
+pub mod foliage;
 pub mod global;
+pub mod grad_color;
+pub mod grad_custom;
+pub mod grad_fog;
+pub mod grad_nd;
 pub mod grain_profiles;
 pub mod haze;
 pub mod high_key;
 pub mod hsl;
+pub mod infrared;
+pub mod light_balance;
 pub mod low_key;
+pub mod paper_ink;
+pub mod paper_toner;
+pub mod polarizer;
 pub mod pure_contrast;
+pub mod remove_cast;
 pub mod selective_tones;
+pub mod shapes;
+pub mod skylight;
 pub mod smart_contrast;
 pub mod solarize;
+pub mod style_toner;
+pub mod sunlight;
 pub mod texture_contrast;
+pub mod vibrance_warmth;
 pub mod vignette;
 pub mod white_balance;
+pub mod white_cleaner;
 
 use crate::space::{fit, from_oklab, merge_l, split_oklab, ImageE};
 use azo_core::filters::basic::Radii;
 use azo_core::filters::grain::{self, GrainLayer};
 use azo_core::filters::Canvas;
-use azo_core::image::GrayF32;
+use azo_core::image::{GrayF32, ImageF32};
 
 /// What a filter needs to know about the render it is part of.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -135,6 +162,61 @@ pub fn detail(l: &mut GrayF32, t: f32, r_pct: f32, radii: Radii) {
             *v = (0.5 + (b - 0.5) * (1.0 - 0.4 * t) + (1.0 + 2.0 * t) * det).clamp(0.0, 1.0);
         }
     });
+}
+
+/// Gaussian blur of each channel, σ = `sigma_pct` % of the short side (works on encoded or linear values).
+pub fn blur_rgb(img: &ImageF32, sigma_pct: f32, radii: Radii) -> ImageF32 {
+    let chans = [0, 1, 2].map(|c| {
+        let g = crate::space::channel(img, c);
+        let s = radii.px(sigma_pct, &g);
+        azo_core::blur::gaussian_blur(&g, s)
+    });
+    let mut out = img.clone();
+    for (i, px) in out.data.iter_mut().enumerate() {
+        *px = [chans[0].data[i], chans[1].data[i], chans[2].data[i]];
+    }
+    out
+}
+
+/// A gray image as RGB `(g, g, g)`.
+pub fn gray3(g: &GrayF32) -> ImageF32 {
+    ImageF32 {
+        w: g.w,
+        h: g.h,
+        data: g.data.iter().map(|&v| [v; 3]).collect(),
+    }
+}
+
+/// Split tint (the film model, BUILD_PLAN §6.20): soft light with `hue_rgb(h_s, 1)` weighted `a_s·wS(L)` and
+/// with `hue_rgb(h_h, 1)` weighted `a_h·wH(L)`, `L` = Oklab lightness; amounts 0..1. Encoded in and out.
+pub fn split_tint(p: [f32; 3], h_s: f32, a_s: f32, h_h: f32, a_h: f32) -> [f32; 3] {
+    use crate::blend::soft_light3;
+    use crate::space::{hue_rgb, oklab, w_h, w_s};
+    use azo_core::math::lerp;
+    let l = oklab(p)[0];
+    let mut q = p;
+    let ws = a_s * w_s(l);
+    if ws > 0.0 {
+        let t = soft_light3(q, hue_rgb(h_s, 1.0));
+        q = [0, 1, 2].map(|c| lerp(q[c], t[c], ws));
+    }
+    let wh = a_h * w_h(l);
+    if wh > 0.0 {
+        let t = soft_light3(q, hue_rgb(h_h, 1.0));
+        q = [0, 1, 2].map(|c| lerp(q[c], t[c], wh));
+    }
+    fit(q)
+}
+
+/// Contrast with a different amount per pixel (`amount[i]` as a fraction): the shared contrast curve on L.
+pub fn contrast_field(l: &mut GrayF32, amount: GrayF32) {
+    let f = azo_core::local::field::Field {
+        global: 0.0,
+        delta: Some(amount),
+    };
+    if !f.is_zero() {
+        azo_core::filters::basic::contrast(l, &f, 0.5);
+    }
 }
 
 /// Adds a grain layer to Oklab `L` and, with `chroma > 0`, independent grain of `chroma ×` the layer's

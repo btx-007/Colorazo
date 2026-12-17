@@ -78,3 +78,20 @@ Still open:
   - White Balance makes a picked grey neutral (|a|, |b| < 0.005).
   - Remove Color Cast removes at least 90 % of a grey card's cast.
 - 24 of the 40 presets can now be built. Sample renders are in `samples/phase3/`.
+
+## Phase 4: light, softness, film (2026-12-17)
+
+- New filters (16):
+  - Soft Focus, Portrait Glow, Skin Smoothing, Halation, Pastel
+  - Night Look, Muted Morning, Reflector
+  - Blur Vignette, Lens Vignette
+  - Film Looks: Faded, Modern, Toy, Early (one shared film model, `presets/films.rs`)
+  - Old Photo, Instant Transfer
+- All 63 filters of §6 are now built. All 40 presets build; `every_preset_builds` checks this.
+- Acceptance tests pass:
+  - Halation with sensitivity 0 only touches pixels above its threshold.
+  - Grain is deterministic per seed and equal in tiles (the tile tests cover every filter and look).
+  - Every look of every filter stays in range without NaN on the extreme test images.
+- Benchmark `colorazo-cli --example bench`: 24 MP export 2.2 s (target 4 s). The proxy preview takes 214 ms,
+  against a target of 80 ms. Speeding it up is an open task (see `tuning.md`).
+- Sample renders are in `samples/phase4/`.

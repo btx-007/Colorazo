@@ -208,6 +208,23 @@ registry! {
     Infrared => infrared,
     // Phase 4 filter built early: Graduated Fog uses it.
     Fog => fog,
+    // Phase 4: light, softness, film.
+    SoftFocus => soft_focus,
+    PortraitGlow => portrait_glow,
+    Skin => skin,
+    Halation => halation,
+    Pastel => pastel,
+    Night => night,
+    MutedMorning => muted_morning,
+    Reflector => reflector,
+    BlurVignette => blur_vignette,
+    LensVignette => lens_vignette,
+    FilmFaded => film_faded,
+    FilmModern => film_modern,
+    FilmToy => film_toy,
+    FilmEarly => film_early,
+    OldPhoto => old_photo,
+    InstantTransfer => instant_transfer,
 }
 
 #[cfg(test)]

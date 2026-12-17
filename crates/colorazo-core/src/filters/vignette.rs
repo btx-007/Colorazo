@@ -45,8 +45,14 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, _stats: Option<&Stats>) 
         size: p.size,
         center: p.center,
     };
+    vignette_image(img, &vp, ctx)
+}
+
+/// The shared vignette on an encoded image: the tone curve on the encoded luminance, the pixel scaled in
+/// linear light (hue kept). Used by Vignette, the Film Looks and Old Photo.
+pub fn vignette_image(img: &ImageE, vp: &VignetteParams, ctx: &FilterCtx) -> ImageE {
     let (w, h) = (img.w as usize, img.h as usize);
-    let Some(map) = VignetteMap::new(&vp, &ctx.canvas, w, h) else {
+    let Some(map) = VignetteMap::new(vp, &ctx.canvas, w, h) else {
         return img.clone();
     };
     let mut out = img.clone();

@@ -418,6 +418,14 @@ mod tests {
         }
     }
 
+    /// Every filter is built (phase 4), so all 40 presets make a stack.
+    #[test]
+    fn every_preset_builds() {
+        for p in PRESETS {
+            assert!(parse_recipe(p.recipe).is_ok(), "{}", p.label());
+        }
+    }
+
     #[test]
     fn overrides_looks_and_blends() {
         let s = parse_recipe("global{contrast: 15, saturation: -5} + hsl(Blue Sky) @Soft Light:40")
@@ -435,8 +443,8 @@ mod tests {
             Err(PresetError::Syntax(_))
         ));
         assert_eq!(
-            parse_recipe("night(01)"),
-            Err(PresetError::MissingFilter("night".into()))
+            parse_recipe("no_such_filter(01)"),
+            Err(PresetError::MissingFilter("no_such_filter".into()))
         );
         // Gradient sliders are flattened into the filter's keys.
         let s = parse_recipe("grad_nd{shift: 20, rotation: 10}").unwrap();

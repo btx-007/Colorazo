@@ -75,6 +75,51 @@ tuned (AGENTS.md rule 7).
   Now the foliage mask is blurred (σ 0.4 %), and values above 0.75 roll off softly toward 1
   (`0.75 + 0.25·(1 − e^(−(x − 0.75)/0.25))`). Foliage is still bright and sky still dark.
 
+## Phase 4
+
+- **Night Look, Reflector.** The looks list the default first (Blue; Soft Gold), so look 01 matches what a new filter
+  gets. Night hues: Blue 220°, Green 140°, Violet 275°, Amber 40°; Neutral = no tint.
+- **Reflector.** `d` = distance from the source along the light direction (units of the short side); behind the
+  source, the plain distance. Angle 0 points right, 90 down. Colours (linear): Gold (1, .85, .55), Soft Gold
+  (1, .92, .75), Silver (.95, .97, 1).
+- **Blur Vignette.** The area comes from the shared vignette shape; the transition is `r^(0.25 + 1.5·tt)`. The blur
+  is `(0.5 + 4.5·strength) %` in linear light.
+- **Lens Vignette.** `ρ` = superellipse distance from the centre, 1 at the corners (shape 0 = circle);
+  `k = 2.0 − 1.4·size`; `out = p·(1 + amount·(1 − cos⁴(atan(ρk)))·1.5)` in linear light.
+- **Halation** returns the pixel unchanged where the halo is exactly 0, so with sensitivity 0 only pixels above the
+  threshold (and their halo) change. The film halo colour without colorization is (1, .35, .2).
+- **Skin Smoothing.** The skin weight is a Gaussian on the Oklab (a, b) distance, `σ = 0.015 + 0.06·reach`, times
+  the colour weight `smooth(0.02, 0.05, C)`. The three detail bands are 0.15 %, 0.6 % and 2 % blurs.
+- **Muted Morning** tints Green 110°, Brown 30°, Violet 280° by soft light at 30 %; Neutral = no tint. Its grain
+  is the film grain layer at half the slider.
+- **Old Photo.** Sepia / Silver / Salt Print use the shared tonings `sepia1`, `platinum`, `antique` on the
+  luminance. Early / Faded / Yellowed Color use the film model with Early 1, Faded 1 and Early 3 Warm Print, with
+  that film's own fade, grain and vignette left out (the filter has its own sliders).
+- **Instant Transfer.** Border = shared Image Borders type 7, size 25, in the type's own colour. Mottling = smooth
+  value noise with cells of 3 % of the short side, ±0.05·texture on Oklab L. Split tint: cyan 190° in the shadows,
+  warm 40° in the highlights, at `0.3·color shift`.
+- **No blend menu** (`blend_allowed: false`): Blur Vignette, Lens Vignette, Instant Transfer.
+- **Portrait Glow** follows the formula exactly. With the default softness it adds a soft glow without making the
+  image brighter on average (soft light pulls it back).
+
 ## Performance targets (BUILD_PLAN §5.1)
 
-Not measured yet. Recorded here from phase 5 onward, once the app renders previews.
+Measured with `cargo run --release -p colorazo-cli --example bench` (12 threads, Silverazo's `milestone.jpg`).
+The stack is Color Grading 01, Detail Boost 01, Vibrance & Warmth 01, Texture Contrast Standard and Vignette.
+
+| Target | Plan | Measured (phase 4) |
+|---|---|---|
+| Proxy, long side 1600 px, 5 filters | ≤ 80 ms | 214 ms ✗ |
+| One change in the last filter, with the cache | ≤ 30 ms | 38 ms ✗ |
+| Full 24 MP (6000×4000), 5 filters | ≤ 4 s | 2.2 s ✓ |
+
+Each filter takes 33–62 ms on the proxy. Where the time goes, on a 1600×1200 image:
+
+- An Oklab round trip takes 44 ms with 12 threads, or 265 ms with one thread (about 140 ns a pixel). Most of that
+  is the shared `linear_to_oklab`, which calls `libm::cbrtf` three times per pixel.
+- A plain copy of the image takes 9 ms (fresh memory). Every filter makes several of them.
+
+To do (a separate task, before the GUI preview of phase 5):
+- Use a faster, still deterministic cube root in azo-core. This is a change in the Silverazo repo.
+- Reuse buffers in the filters.
+- Optionally, render the preview at a smaller size while a slider is being dragged.

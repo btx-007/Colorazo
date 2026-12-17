@@ -97,3 +97,19 @@ Still open:
 - Sample renders are in `samples/phase4/`.
 - Speed-up: mimalloc in the CLI and the app. Proxy preview 149 ms (target 80 ms on an 8-core PC; this laptop has 6
   cores), slider change 21 ms (target 30 ms), 24 MP export 1.6 s (target 4 s). Details in `tuning.md`.
+
+## Phase 5: desktop app (2026-12-17)
+
+- Every filter has a control list (`settings/<id>.rs` `CONTROLS`). The app builds its panels from these lists, so
+  ranges and defaults still live only in the settings. A test checks that the lists match the settings' JSON keys.
+- New crate `colorazo-app` (program `colorazo`), built on the shared `azo-ui`:
+  - image view with Single / Split / Side by side, Fit and 1:1, and a sharp 1:1 tile when zoomed in;
+  - histogram and the Filters stack: drag to reorder (one undo step), on/off, reset (Alt keeps local
+    adjustments), remove, looks menu, blend mode menu, mix and opacity;
+  - hover previews in every menu (looks, blend modes, films, tonings, grain, borders, Add filter), reverted when
+    the pointer leaves;
+  - special widgets: Color Grading wheel, HSL tiles with the hue range scale, levels and curves, pipettes;
+  - on-image tools for the selected filter: centre points, Reflector direction, gradient line;
+  - undo/redo, open by menu, command line or drag & drop; English, Spanish and German texts.
+- Speed (bench): dragging a slider of the last of 8 filters on a 24 MP image redraws in 6 ms (158 fps; target
+  15 fps). Screenshots are in `samples/phase5/`.

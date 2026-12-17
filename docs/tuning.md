@@ -131,3 +131,18 @@ work. Reaching 80 ms on this laptop would need about half the arithmetic in ever
 converting to linear light or Oklab once per stack instead of once per filter. That changes the render design.
 It is left open for now. Phase 5 can keep the preview responsive by rendering a smaller proxy while a slider
 is being dragged.
+
+## Phase 5 (app)
+
+- **Drag preview size.** While a slider is dragged the app renders an 800 px proxy (Silverazo uses 640 px), then
+  the 1600 px proxy once the pointer has been still for 250 ms. Measured on this laptop: 6 ms per frame at 800 px
+  and 19 ms at 1600 px for the 8-filter drag check, so both sizes would meet the 15 fps target.
+- **Gradient handles.** The line follows `filters::shapes::Gradient` exactly (a test checks that the engine's
+  gradient is ½ on the drawn line). Handles: centre = Vertical Shift, light blue = Rotation, grey = Blend (the
+  edge of the soft band, `T/2` from the line).
+- **HSL pipette.** It selects the channel whose centre hue is nearest to the HSV hue of the picked colour.
+- **Color Grading wheel.** Hue goes counter-clockwise from red at the right; saturation grows outward. With several
+  ranges selected, a drag moves all of them by the same amount (main range = the last one clicked).
+- **Picker radius.** The radius is set in screen points and converted to image pixels at the current zoom.
+- The hue range editor is copied from Silverazo's colour-range editor. Moving it into `azo-ui` is a later change in
+  the Silverazo repo.

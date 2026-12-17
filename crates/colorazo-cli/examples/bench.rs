@@ -2,7 +2,9 @@
 //!
 //! * proxy (long side 1600 px), 5 typical filters: ≤ 80 ms;
 //! * one change in the last filter, with the stack cache: ≤ 30 ms;
-//! * full 24 MP render of the 5-filter stack: ≤ 4 s.
+//! * full 24 MP render of the 5-filter stack: ≤ 4 s;
+//! * phase 5: dragging a slider of the last of 8 filters on a 24 MP image updates the preview at ≥ 15 fps
+//!   (the app renders the small 800 px proxy while dragging, with the stack cache).
 //!
 //! Run with `cargo run --release -p colorazo-cli --example bench [-- <image>]`. Results go in `docs/tuning.md`.
 
@@ -23,6 +25,11 @@ static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 const STACK: &str =
     "color_grading(01) + detail_boost(01) + vibrance_warmth(01) + texture_contrast(Standard) \
                      + vignette(lens_darken_soft)";
+
+/// Eight filters for the phase 5 check; the last one's slider is dragged.
+const STACK8: &str =
+    "color_grading(01) + detail_boost(01) + vibrance_warmth(01) + texture_contrast(Standard) \
+                      + pure_contrast(01) + haze(01) + grad_nd(01) + vignette(lens_darken_soft)";
 
 /// Nearest-neighbour resize (only the pixel count matters for timing).
 fn resize(img: &ImageE, w: u32, h: u32) -> ImageE {
@@ -116,5 +123,32 @@ fn main() -> anyhow::Result<()> {
         "full 6000×4000, 5 filters: {:.2} s (target ≤ 4)",
         ms / 1000.0
     );
+
+    // 4. Phase 5: drag the last of 8 filters on the 24 MP image (the app's small and normal proxies).
+    let s8 = parse_recipe(STACK8).map_err(|e| anyhow::anyhow!("{e}"))?;
+    for side in [800, 1600] {
+        let px = big.downscale_to(side);
+        let mut cache = StackCache::default();
+        let mut ctx = RenderCtx::proxy(px.w, big.w);
+        render_cached(&px, 2, &s8, &mut ctx, &mut cache);
+        let mut amount = -30.0f32;
+        let ms = median_ms(
+            || {
+                let mut s2 = s8.clone();
+                if let FilterParams::Vignette(v) = &mut s2.stack[7].params {
+                    amount -= 0.5;
+                    v.amount = amount;
+                }
+                render_cached(&px, 2, &s2, &mut ctx, &mut cache);
+            },
+            9,
+        );
+        println!(
+            "drag last of 8 filters, 24 MP, proxy {}×{}: {ms:.0} ms = {:.0} fps (target ≥ 15)",
+            px.w,
+            px.h,
+            1000.0 / ms
+        );
+    }
     Ok(())
 }

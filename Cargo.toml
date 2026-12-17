@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/colorazo-core",
     "crates/colorazo-cli",
+    "crates/colorazo-app",
 ]
 
 [workspace.package]
@@ -16,6 +17,7 @@ license = "Apache-2.0"
 # these become `{ git = "https://github.com/btx-007/Silverazo", tag = "azo-v0.1.0" }`.
 azo-core = { path = "../Silverazo/crates/azo-core", default-features = false }
 azo-io = { path = "../Silverazo/crates/azo-io" }
+azo-ui = { path = "../Silverazo/crates/azo-ui" }
 colorazo-core = { path = "crates/colorazo-core" }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }

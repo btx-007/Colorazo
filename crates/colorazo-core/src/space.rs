@@ -286,19 +286,36 @@ pub fn map_indexed(img: &mut ImageF32, f: impl Fn(usize, [f32; 3]) -> [f32; 3] +
 
 /// Oklab of every pixel: the `L` plane as a gray image plus `a`, `b` per pixel.
 pub fn split_oklab(img: &ImageE) -> (GrayF32, Vec<[f32; 2]>) {
-    let mut lab = alloc::vec![[0.0f32; 3]; img.data.len()];
+    // One parallel conversion, then two parallel copies (the copies cost far less than the conversion).
+    let n = img.data.len();
+    let mut lab = alloc::vec![[0.0f32; 3]; n];
     let src = &img.data;
     azo_core::par::for_each_chunk_mut(&mut lab, |start, chunk| {
         for (j, v) in chunk.iter_mut().enumerate() {
             *v = oklab(src[start + j]);
         }
     });
-    let l = GrayF32 {
-        w: img.w,
-        h: img.h,
-        data: lab.iter().map(|v| v[0]).collect(),
-    };
-    (l, lab.iter().map(|v| [v[1], v[2]]).collect())
+    let mut l = alloc::vec![0.0f32; n];
+    azo_core::par::for_each_chunk_mut(&mut l, |start, chunk| {
+        for (j, v) in chunk.iter_mut().enumerate() {
+            *v = lab[start + j][0];
+        }
+    });
+    let mut ab = alloc::vec![[0.0f32; 2]; n];
+    azo_core::par::for_each_chunk_mut(&mut ab, |start, chunk| {
+        for (j, v) in chunk.iter_mut().enumerate() {
+            let [_, a, b] = lab[start + j];
+            *v = [a, b];
+        }
+    });
+    (
+        GrayF32 {
+            w: img.w,
+            h: img.h,
+            data: l,
+        },
+        ab,
+    )
 }
 
 /// Puts a changed `L` plane back: pixels whose `L` did not change keep their exact value.

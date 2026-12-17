@@ -95,3 +95,5 @@ Still open:
 - Benchmark `colorazo-cli --example bench`: 24 MP export 2.2 s (target 4 s). The proxy preview takes 214 ms,
   against a target of 80 ms. Speeding it up is an open task (see `tuning.md`).
 - Sample renders are in `samples/phase4/`.
+- Speed-up: mimalloc in the CLI and the app. Proxy preview 149 ms (target 80 ms on an 8-core PC; this laptop has 6
+  cores), slider change 21 ms (target 30 ms), 24 MP export 1.6 s (target 4 s). Details in `tuning.md`.

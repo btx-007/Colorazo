@@ -140,9 +140,11 @@ pub(crate) fn run(
     if start == 0 && s.is_neutral() {
         return cur;
     }
-    for p in &mut cur.data {
-        *p = clamp3(*p);
-    }
+    azo_core::par::for_each_chunk_mut(&mut cur.data, |_, chunk| {
+        for p in chunk {
+            *p = clamp3(*p);
+        }
+    });
     cur
 }
 

@@ -104,22 +104,30 @@ tuned (AGENTS.md rule 7).
 
 ## Performance targets (BUILD_PLAN §5.1)
 
-Measured with `cargo run --release -p colorazo-cli --example bench` (12 threads, Silverazo's `milestone.jpg`).
-The stack is Color Grading 01, Detail Boost 01, Vibrance & Warmth 01, Texture Contrast Standard and Vignette.
+Measured with `cargo run --release -p colorazo-cli --example bench` on the development laptop (6 cores / 12
+threads, 2.0 GHz base; the plan assumes an 8-core PC), with Silverazo's `milestone.jpg`. The stack is Color
+Grading 01, Detail Boost 01, Vibrance & Warmth 01, Texture Contrast Standard and Vignette.
 
-| Target | Plan | Measured (phase 4) |
-|---|---|---|
-| Proxy, long side 1600 px, 5 filters | ≤ 80 ms | 214 ms ✗ |
-| One change in the last filter, with the cache | ≤ 30 ms | 38 ms ✗ |
-| Full 24 MP (6000×4000), 5 filters | ≤ 4 s | 2.2 s ✓ |
+| Target | Plan | Phase 4 | After the speed-up |
+|---|---|---|---|
+| Proxy, long side 1600 px, 5 filters | ≤ 80 ms | 214 ms | 149 ms ✗ |
+| One change in the last filter, with the cache | ≤ 30 ms | 38 ms | 21 ms ✓ |
+| Full 24 MP (6000×4000), 5 filters | ≤ 4 s | 2.2 s | 1.6 s ✓ |
 
-Each filter takes 33–62 ms on the proxy. Where the time goes, on a 1600×1200 image:
+What was changed:
+- **Memory allocator.** The CLI (and the app, phase 5) uses mimalloc. The default Windows heap maps fresh pages for
+  every new full-size image: a plain copy of a 1600×1200 image took 9 ms with it and 1.2 ms with mimalloc. This
+  was most of the gain.
+- The final clamp after the stack and `split_oklab` now run on all threads (no measurable gain, kept because it
+  is harmless).
 
-- An Oklab round trip takes 44 ms with 12 threads, or 265 ms with one thread (about 140 ns a pixel). Most of that
-  is the shared `linear_to_oklab`, which calls `libm::cbrtf` three times per pixel.
-- A plain copy of the image takes 9 ms (fresh memory). Every filter makes several of them.
+What was ruled out:
+- **The cube root in Oklab.** A Halley-iteration cube root, deterministic and within 2.4e-7, made the Oklab
+  conversion only 18 % faster (17 → 14 ns a pixel). It is not worth a change to azo-core, so azo-core is unchanged.
 
-To do (a separate task, before the GUI preview of phase 5):
-- Use a faster, still deterministic cube root in azo-core. This is a change in the Silverazo repo.
-- Reuse buffers in the filters.
-- Optionally, render the preview at a smaller size while a slider is being dragged.
+Where the rest goes: each filter now takes 18–32 ms on the proxy, and that is arithmetic, not memory. Each sRGB
+encode or decode (table lookup) costs about 5 ns, and a filter makes 6–10 of them per pixel, on top of its own
+work. Reaching 80 ms on this laptop would need about half the arithmetic in every filter, for example by
+converting to linear light or Oklab once per stack instead of once per filter. That changes the render design.
+It is left open for now. Phase 5 can keep the preview responsive by rendering a smaller proxy while a slider
+is being dragged.

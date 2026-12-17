@@ -15,6 +15,10 @@ use colorazo_core::space::ImageE;
 use std::path::PathBuf;
 use std::time::Instant;
 
+/// The same allocator as the CLI and the app.
+#[global_allocator]
+static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Five typical filters: a colour grade, detail, vibrance, texture and a vignette.
 const STACK: &str =
     "color_grading(01) + detail_boost(01) + vibrance_warmth(01) + texture_contrast(Standard) \

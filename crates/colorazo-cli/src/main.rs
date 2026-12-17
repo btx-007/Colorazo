@@ -17,6 +17,10 @@ use colorazo_core::{render_via_proxy, FilterKind, Settings};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// mimalloc keeps freed memory mapped, so the many full-size images a render makes are cheap to allocate.
+#[global_allocator]
+static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Long edge of the proxy on which whole-image measurements are made (as the app's preview).
 const PROXY_LONG_EDGE: u32 = 1600;
 

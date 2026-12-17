@@ -163,3 +163,20 @@ is being dragged.
 - **Look names.** The Filters list shows looks as "01 Neutral", numbered as in the looks menu (§8.3).
 - **Screenshot mode** gained `COLORAZO_FOLD=<sections>` and `COLORAZO_LOOKS=<filter id>` for documentation
   screenshots. It never writes the user's library or preferences.
+
+## Phase 7 (local adjustments)
+
+- **Master switch.** §7.1 asks for Silverazo's master checkbox. A Colorazo filter has no such field in the plan, so
+  `FilterInstance::locals_enabled` was added (JSON `locals_enabled`, default true). Off, the filter ignores its
+  adjustments but keeps them.
+- **Focused filter.** The plan says that selecting a filter's adjustment shows only that filter's dots. The app
+  goes one step further: the selected filter section always decides which dots are drawn and which list Delete,
+  Ctrl+C / Ctrl+V and M act on. Selecting another section drops the selected adjustment and the armed tool.
+- **Mask overlay.** "Color" tints the mask of the hovered or selected adjustment, as in Silverazo. "B&W" shows the
+  filter's whole opacity field (§7.3) instead of Silverazo's combined mask, because that field is what decides
+  where the filter applies.
+- **On-image sliders.** These are Size (points) and Op. The arrow adds Lm, Chr and Df / Fe. Silverazo's Brightness,
+  Contrast and Structure rows don't exist here.
+- **AI input.** The AI models get the 1600 px preview proxy (it is larger than their 1024 px input) instead of the
+  full image. Colorazo's working space is already sRGB-encoded, so no conversion from linear light is needed.
+- **Screenshot mode** gained `COLORAZO_LOCAL=x,y,size,op;…`: control points on the selected filter.

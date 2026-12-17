@@ -44,6 +44,10 @@ pub struct PanelState {
     pub add_search: String,
     /// Color Grading: which ranges the wheel edits (multi-select) and which is the main one.
     pub grade_sel: HashMap<u32, ([bool; 4], usize)>,
+    /// Local adjustments: which filter's are focused, the armed tool, the overlay.
+    pub local: crate::local::LocalUi,
+    /// An image is open (the local adjustment tools need one).
+    pub has_image: bool,
 }
 
 /// What the panel did this frame.
@@ -54,6 +58,11 @@ pub struct PanelOut {
     pub label: String,
     /// Settings to preview while a menu entry is hovered.
     pub hover: Option<Settings>,
+    /// "Import mask…" was chosen for this filter.
+    pub import_mask: Option<u32>,
+    /// The user asked for a missing AI model, or to cancel its download.
+    pub ai_want: Option<crate::ai::Model>,
+    pub ai_cancel: bool,
 }
 
 impl PanelOut {
@@ -494,6 +503,18 @@ fn section(
         ui.separator();
         let r = Slider::pct(tr("panel.opacity"), FILTER_OPACITY_RANGE).show(ui, &mut inst.opacity);
         out.edit(r, format!("{}: {}", info.name, tr("panel.opacity")));
+
+        // Local adjustments: where this filter applies (§7, "Add Local Adjustment" at the bottom).
+        let lo = crate::local::section(ui, inst, &mut st.local, st.has_image);
+        if lo.focus {
+            st.selected = Some(uid);
+        }
+        out.edit(lo.edit, format!("{}: {}", info.name, tr("history.local")));
+        if lo.import_mask {
+            out.import_mask = Some(uid);
+        }
+        out.ai_want = out.ai_want.or(lo.ai_want);
+        out.ai_cancel |= lo.ai_cancel;
     });
     let rect = resp.response.rect;
     // A press anywhere in the section selects it (its on-image tools are shown).

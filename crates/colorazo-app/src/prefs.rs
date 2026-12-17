@@ -21,6 +21,8 @@ pub struct Prefs {
     pub favorite_looks: Vec<String>,
     /// Recently used looks, most recent first (`<filter id>:<look index>`).
     pub recent_looks: Vec<String>,
+    /// "Don't ask again" in the question before deleting a local adjustment.
+    pub skip_local_delete_confirm: bool,
 }
 
 /// The config folder (prefs, library).

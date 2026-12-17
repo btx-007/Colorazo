@@ -10,6 +10,7 @@ use crate::left::{
     self, LeftAction, LeftIn, LeftOut, LeftState, SavePresetDialog, SaveResult, Thumbs,
 };
 use crate::library::{safe_file_name, Library};
+use crate::local::{self, ImageGeo};
 use crate::panel::{self, PanelOut, PanelState, Tool};
 use crate::prefs::Prefs;
 use crate::render::{self, Display, Done, Histogram, Job, Source};
@@ -47,6 +48,8 @@ struct Doc {
     histogram: Option<Histogram>,
     /// 1:1 detail: (generation, region, after, before).
     tile: Option<(u64, Region, TextureHandle, TextureHandle)>,
+    /// The small proxy in linear light: local adjustment overlays and range-mask picking.
+    small_lin: Arc<azo_core::image::ImageF32>,
 }
 
 /// Screenshot mode for documentation and checks (`COLORAZO_SCREENSHOT=out.png`, optional
@@ -115,6 +118,8 @@ pub struct ColorazoApp {
     save_dialog: Option<SavePresetDialog>,
     /// Hover previews asked for by either panel this frame.
     frame_hover: Option<Settings>,
+    /// AI masks: model downloads and the worker thread.
+    ai: crate::ai::AiState,
     ctx: egui::Context,
 }
 
@@ -125,6 +130,10 @@ impl ColorazoApp {
         let (job_tx, done_rx) = render::spawn(move || wake.request_repaint());
         let (load_tx, load_rx) = crossbeam_channel::unbounded();
         let settings = Settings::default();
+        let ai = {
+            let c = ctx.clone();
+            crate::ai::AiState::new(move || c.request_repaint())
+        };
         let mut app = Self {
             history: History::new(tr("history.open"), settings.clone()),
             settings,
@@ -154,6 +163,7 @@ impl ColorazoApp {
             thumbs: Thumbs::default(),
             save_dialog: None,
             frame_hover: None,
+            ai,
             ctx,
         };
         if let Some(f) = files.into_iter().next() {
@@ -219,7 +229,10 @@ impl ColorazoApp {
         );
         self.view.reset_for(src.full.w, src.full.h);
         self.toast(trf("toast.opened", &[&name]), false);
+        let small_lin = Arc::new(colorazo_core::space::to_linear(&src.small));
+        self.panel.local.reset();
         self.doc = Some(Doc {
+            small_lin,
             name,
             src,
             original_tex,
@@ -623,6 +636,16 @@ impl ColorazoApp {
         if esc {
             self.panel.tool = None;
         }
+        // Local adjustments of the focused filter: Delete, M, Ctrl+C / Ctrl+V, Esc.
+        if !self.dialog_open() {
+            if let Some(uid) = self.panel.local.filter {
+                if let Some(f) = self.settings.find_mut(uid) {
+                    let skip = self.prefs.skip_local_delete_confirm;
+                    let e = local::keys(ctx, &mut f.locals, &mut self.panel.local, skip);
+                    self.edited(e, tr("history.local"));
+                }
+            }
+        }
         let dropped: Vec<PathBuf> = ctx.input(|i| {
             i.raw
                 .dropped_files
@@ -804,6 +827,17 @@ impl ColorazoApp {
         }
         let (e, label) = (out.edit, out.label);
         self.edited(e, &label);
+        if let Some(uid) = out.import_mask {
+            self.import_mask(uid);
+        }
+        if let Some(m) = out.ai_want {
+            self.ai.want(m);
+        }
+        if out.ai_cancel {
+            if let Some(d) = &self.ai.download {
+                d.cancel();
+            }
+        }
         ui.separator();
         if ui
             .add_sized(
@@ -845,7 +879,7 @@ impl ColorazoApp {
         }
         // On-image tools over the "after" image.
         let Some(doc) = &self.doc else { return };
-        let Some((_, img_rect)) = out.after else {
+        let Some((clip, img_rect)) = out.after else {
             return;
         };
         let geo = Geo {
@@ -885,6 +919,183 @@ impl ColorazoApp {
         }
         let label = t.label;
         self.edited(t.edit, &label);
+
+        // Local adjustments of the focused filter (only its dots are shown, §7.3).
+        if self.panel.tool.is_some() {
+            return;
+        }
+        let Some(doc) = &self.doc else { return };
+        let (small, id) = (doc.small_lin.clone(), doc.src.image_id);
+        let lgeo = ImageGeo {
+            image: img_rect,
+            clip,
+            full: [doc.src.full.w, doc.src.full.h],
+        };
+        let click = out
+            .click
+            .map(|p| [p.x / doc.src.full.w as f32, p.y / doc.src.full.h as f32]);
+        let Some(f) = self
+            .panel
+            .local
+            .filter
+            .and_then(|u| self.settings.find_mut(u))
+        else {
+            return;
+        };
+        let e = local::on_image(
+            ui,
+            lgeo,
+            f,
+            &mut self.panel.local,
+            click,
+            Some((&small, id)),
+        );
+        self.edited(e, tr("history.local"));
+    }
+
+    /// "Import mask…": a grayscale picture becomes a local adjustment of filter `uid`.
+    fn import_mask(&mut self, uid: u32) {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter(tr("dialog.images"), &["png", "tif", "tiff", "jpg", "jpeg"])
+            .pick_file()
+        else {
+            return;
+        };
+        match azo_io::load(&path) {
+            Ok(img) => {
+                let mask = azo_core::local::mask::mask_from_image(&img.image);
+                let name = path
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                let Some(f) = self.settings.find_mut(uid) else {
+                    return;
+                };
+                let a = colorazo_core::stack::LocalAdj::new(
+                    local::next_name(&f.locals, azo_core::settings::LocalTool::Imported),
+                    azo_core::settings::LocalShape::Imported { name, mask },
+                );
+                f.locals.push(a);
+                let i = f.locals.len() - 1;
+                self.panel.local.focus(Some(uid));
+                self.panel.local.selected = Some(i);
+                self.panel.selected = Some(uid);
+                self.edited(panel::clicked(), tr("history.local"));
+            }
+            Err(e) => self.toast(trf("toast.import_mask_failed", &[&format!("{e:#}")]), true),
+        }
+    }
+
+    /// AI masks: take finished results, start the next one, keep the section's status current.
+    fn ai_tick(&mut self) {
+        if let Some((_, r)) = self.ai.poll_download() {
+            match r {
+                Ok(()) => self.toast(tr("ai.downloaded"), false),
+                Err(e) => self.toast(trf("ai.download_failed", &[&e]), true),
+            }
+        }
+        for d in self.ai.poll() {
+            if let Some(e) = d.error() {
+                let msg = trf("ai.failed", &[&e]);
+                self.toast(msg, true);
+                continue;
+            }
+            if self
+                .doc
+                .as_ref()
+                .is_some_and(|doc| doc.src.image_id == d.image_id())
+            {
+                // Every History step holding the same clicks gets the mask too (undo keeps it).
+                self.history.patch(|s| crate::ai::apply(s, &d));
+                if crate::ai::apply(&mut self.settings, &d) {
+                    self.request_preview(false);
+                }
+            }
+        }
+        if let Some(doc) = &self.doc {
+            let (id, img) = (doc.src.image_id, doc.src.proxy.clone());
+            if self.ai.fill_cached_depth(&mut self.settings, id) {
+                let ai = &self.ai;
+                self.history.patch(|s| ai.fill_cached_depth(s, id));
+                self.request_preview(false);
+            }
+            self.ai.request(&self.settings, id, &img);
+        }
+        self.panel.local.ai = self.ai.status(&self.settings);
+        if self.panel.local.ai.working || self.panel.local.ai.downloading.is_some() {
+            self.ctx.request_repaint_after(Duration::from_millis(150));
+        }
+    }
+
+    /// Is a question with buttons showing? Then the local adjustment keys pause.
+    fn dialog_open(&self) -> bool {
+        self.ai.ask.is_some()
+            || self.panel.local.confirm_delete.is_some()
+            || self.save_dialog.is_some()
+            || self.left.dialog.is_some()
+    }
+
+    /// "Download an AI model?"
+    fn ai_window(&mut self, ctx: &egui::Context) {
+        let Some(m) = self.ai.ask else { return };
+        let f = m.file();
+        let tool = match m {
+            crate::ai::Model::Segment => tr("ai.tool_segment"),
+            crate::ai::Model::Depth => tr("ai.tool_depth"),
+        };
+        let text = trf(
+            "ai.ask_text",
+            &[
+                &tool,
+                &f.file,
+                &format!("{:.0}", f.size as f64 / 1e6),
+                &f.license,
+                &self.ai.dir().display(),
+            ],
+        );
+        let mut answer = None;
+        let (enter, esc) = azo_ui::widgets::dialog_keys(ctx);
+        egui::Window::new(tr("ai.ask_title"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .show(ctx, |ui| {
+                ui.set_max_width(420.0);
+                ui.label(text);
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if azo_ui::widgets::default_button(ui, tr("ai.ask_yes"), enter) {
+                        answer = Some(true);
+                    }
+                    if azo_ui::widgets::cancel_button(ui, tr("ai.ask_no"), esc) {
+                        answer = Some(false);
+                    }
+                });
+            });
+        match answer {
+            Some(true) => self.ai.start_download(m),
+            Some(false) => self.ai.decline(m),
+            None => {}
+        }
+    }
+
+    /// The question before deleting a local adjustment of the focused filter.
+    fn local_confirm(&mut self, ctx: &egui::Context) {
+        let Some(f) = self
+            .panel
+            .local
+            .filter
+            .and_then(|u| self.settings.find_mut(u))
+        else {
+            self.panel.local.confirm_delete = None;
+            return;
+        };
+        let (e, dont_ask) = local::confirm_window(ctx, &mut f.locals, &mut self.panel.local);
+        if dont_ask {
+            self.prefs.skip_local_delete_confirm = true;
+            self.save_prefs();
+        }
+        self.edited(e, tr("history.local"));
     }
 
     /// The picker radius of filter `uid` (screen points).
@@ -966,6 +1177,39 @@ impl ColorazoApp {
                 if let Some(i) = d.select {
                     self.panel.selected = self.settings.stack.get(i).map(|f| f.uid);
                 }
+                // Control points on the selected filter (`COLORAZO_LOCAL=x,y,size,op;…`, positions as
+                // fractions); the first one is selected.
+                if let (Ok(spec), Some(uid)) =
+                    (std::env::var("COLORAZO_LOCAL"), self.panel.selected)
+                {
+                    if let Some(f) = self.settings.find_mut(uid) {
+                        for p in spec.split(';') {
+                            let v: Vec<f32> =
+                                p.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                            if v.len() == 4 {
+                                let mut a = colorazo_core::stack::LocalAdj::new(
+                                    local::next_name(
+                                        &f.locals,
+                                        azo_core::settings::LocalTool::Point,
+                                    ),
+                                    azo_core::settings::LocalShape::point([v[0], v[1]]),
+                                );
+                                if let azo_core::settings::LocalShape::Point { size, .. } =
+                                    &mut a.shape
+                                {
+                                    *size = v[2];
+                                }
+                                a.values.opacity = v[3];
+                                a.neutral = v[3] == 0.0;
+                                f.locals.push(a);
+                            }
+                        }
+                        self.panel.local.focus(Some(uid));
+                        self.panel.local.selected = (!f.locals.is_empty()).then_some(0);
+                        self.history.commit("Local", &self.settings);
+                        self.request_preview(false);
+                    }
+                }
                 d.stage = 1;
             }
             1 if self.shown_generation == self.generation
@@ -1029,6 +1273,17 @@ impl eframe::App for ColorazoApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.panel.has_image = self.doc.is_some();
+        // The selected filter section decides whose local adjustments are shown and edited.
+        if self
+            .panel
+            .selected
+            .is_some_and(|u| self.settings.find(u).is_none())
+        {
+            self.panel.selected = None;
+        }
+        self.panel.local.focus(self.panel.selected);
+        self.ai_tick();
         egui::Panel::top("menu").show(ui, |ui| self.menu(ui));
         egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
         egui::Panel::bottom("status")
@@ -1050,6 +1305,8 @@ impl eframe::App for ColorazoApp {
         left::dialogs(&ctx, &mut self.left, &mut self.library, &mut out);
         self.left_out(out);
         self.save_preset_dialog(&ctx);
+        self.ai_window(&ctx);
+        self.local_confirm(&ctx);
         self.queue_thumbs();
         self.toasts(&ctx);
     }

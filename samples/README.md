@@ -10,3 +10,5 @@ after its preset number (`preset_<n>.jpg`); `colorazo-cli list` shows the names.
   colorazo <image>`): preset 009 with the gradient tools, preset 014 with the Color Grading wheel.
 - `phase6/`: the left panel: presets with thumbnails (preset 028 applied), and the Filters list with the
   Black & White look thumbnails (`COLORAZO_FOLD=categories,presets COLORAZO_LOOKS=bw`).
+- `phase7/`: a local adjustment: Black & White on the whole photo, with a neutral control point (Op 0) keeping the
+  blue cap in colour (`COLORAZO_PRESET="bw(01)" COLORAZO_SELECT=0 COLORAZO_LOCAL="0.63,0.15,22,0"`).

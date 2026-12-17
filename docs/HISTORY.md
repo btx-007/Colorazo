@@ -134,9 +134,32 @@ Still open:
   - the default look survives a restart (prefs file round trip).
 - Screenshots are in `samples/phase6/`.
 
+## Phase 7: local adjustments (2026-12-17)
+
+- Every filter section ends with "+ Add Local Adjustment" (§7, p.270). It offers Object and Area Selection AI,
+  Control Point, Control Line, Control Polygon, Luminosity Mask, Color Mask, Depth Mask AI and Import Masks.
+- The list, master switch, rename, invert, duplicate, link, copy/paste, the right-click menu, the Delete key, the
+  mask overlay (M) and the on-image sliders are adapted from Silverazo (`colorazo-app/src/local.rs`). Each
+  adjustment has one filter slider, **Op** (the filter's opacity there); Alt places the neutral variant (Op 0).
+- Only the adjustments of the selected filter section are drawn on the image and react to the keys.
+- AI masks use the shared `azo-ai` crate and the shared model folder, so a model Silverazo has downloaded is
+  reused (`colorazo-app/src/ai.rs`).
+- Engine: `FilterInstance::locals_enabled` (the master switch) and new tests.
+- Acceptance tests pass:
+  - a point with Op 100 on a filter at global opacity 0 shows the filter only under the point;
+  - a neutral point fully over an Op-100 point halves it;
+  - presets with `include_local` restore the adjustments;
+  - deleting a filter deletes its adjustments.
+- Screenshot `samples/phase7/app_local_point.jpg`: Black & White on the whole photo, with a neutral control point
+  keeping the blue cap in colour.
+- Not yet tried: the AI masks on a real photo inside Colorazo (the models were not available in the test
+  environment; the code is the one Silverazo uses, with unit tests).
+
 ## Ideas for after phase 10
 
 - **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their
   surroundings (difference to a blurred copy at a chosen size, above a threshold) and push them further:
   burn the dark ones and dodge the bright ones, with separate strengths and soft edges. Planned as filter 64,
-  with its own looks and tests.
+  with its own looks and tests. **It must also be available in Silverazo** (user, 2026-12-17), so its pixel
+  maths goes into the shared `azo-core` crate (made in the Silverazo repository, §2.2), and each app adds it to
+  its own filter list: in Colorazo as a stack filter, in Silverazo as a filter working on the B&W image.

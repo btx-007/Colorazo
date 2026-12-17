@@ -69,6 +69,8 @@ pub struct FilterInstance {
     pub opacity: f32,
     pub params: FilterParams,
     pub locals: Vec<LocalAdj>,
+    /// Master checkbox of the local adjustments: off = the filter ignores them (they are kept).
+    pub locals_enabled: bool,
     /// UI only: the section is folded. Not part of history equality or the preview hash.
     pub collapsed: bool,
 }
@@ -85,6 +87,7 @@ impl FilterInstance {
             opacity: FILTER_OPACITY_RANGE.default,
             params,
             locals: Vec::new(),
+            locals_enabled: true,
             collapsed: false,
         }
     }
@@ -110,9 +113,11 @@ impl FilterInstance {
         }
     }
 
-    /// Enabled local adjustments.
+    /// Enabled local adjustments (none while the master checkbox is off).
     pub fn active_locals(&self) -> impl Iterator<Item = &LocalAdj> {
-        self.locals.iter().filter(|l| l.enabled)
+        self.locals
+            .iter()
+            .filter(|l| l.enabled && self.locals_enabled)
     }
 
     /// Bytes that identify what this filter does (for [`crate::stats::prefix_keys`]): the JSON without
@@ -293,6 +298,7 @@ struct RawInstance {
     opacity: f32,
     params: serde_json::Value,
     locals: Vec<LocalAdj>,
+    locals_enabled: bool,
     collapsed: bool,
 }
 
@@ -308,6 +314,7 @@ impl Default for RawInstance {
             opacity: FILTER_OPACITY_RANGE.default,
             params: serde_json::Value::Null,
             locals: Vec::new(),
+            locals_enabled: true,
             collapsed: false,
         }
     }
@@ -325,6 +332,7 @@ impl From<&FilterInstance> for RawInstance {
             opacity: f.opacity,
             params: f.params.to_value(),
             locals: f.locals.clone(),
+            locals_enabled: f.locals_enabled,
             collapsed: f.collapsed,
         }
     }
@@ -369,6 +377,7 @@ impl RawSettings {
                 opacity: r.opacity,
                 params,
                 locals: r.locals,
+                locals_enabled: r.locals_enabled,
                 collapsed: r.collapsed,
             });
         }
@@ -470,5 +479,27 @@ mod tests {
         assert_eq!(f.locals.len(), 1);
         f.reset(false);
         assert!(f.locals.is_empty());
+    }
+
+    /// Phase 7 acceptance: deleting a filter deletes its adjustments; the others keep theirs, and the
+    /// master checkbox survives the JSON round trip.
+    #[test]
+    fn deleting_a_filter_deletes_its_adjustments() {
+        let mut s = Settings::default();
+        let a = s.add(FilterKind::Global).unwrap();
+        let b = s.add(FilterKind::Global).unwrap();
+        for f in &mut s.stack {
+            f.locals.push(LocalAdj::new(
+                "p".into(),
+                azo_core::settings::LocalShape::point([0.5, 0.5]),
+            ));
+        }
+        s.find_mut(b).unwrap().locals_enabled = false;
+        assert!(s.remove(a));
+        assert_eq!(s.stack.len(), 1);
+        assert_eq!(s.stack[0].locals.len(), 1);
+        let (back, _) = Settings::from_json(&s.to_json()).unwrap();
+        assert!(!back.stack[0].locals_enabled);
+        assert_eq!(back, s);
     }
 }

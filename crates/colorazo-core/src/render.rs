@@ -444,6 +444,49 @@ mod tests {
         assert_eq!(out.data[at(55, 20)], full.data[at(55, 20)]);
     }
 
+    /// Phase 7 acceptance: a neutral point fully overlapping an Op-100 point halves it (the weights are
+    /// normalised by `max(1, Σ w)`), and the master checkbox switches the adjustments off.
+    #[test]
+    fn neutral_point_over_a_full_point_halves_it() {
+        let img = photo(60, 40);
+        let mut s = Settings::default();
+        s.add_look(FilterKind::Global, 1).unwrap();
+        let point = |op: f32| {
+            let mut a = LocalAdj::new("p".into(), LocalShape::point([0.5, 0.5]));
+            a.values = LocalValues { opacity: op };
+            a.luminance = 100.0;
+            a.chroma = 100.0;
+            if let LocalShape::Point { size, .. } = &mut a.shape {
+                *size = 30.0;
+            }
+            a
+        };
+        let f = &mut s.stack[0];
+        f.opacity = 0.0;
+        f.locals.push(point(100.0));
+        let lin = to_linear(&img);
+        let one = opacity_field(&s.stack[0], &lin, &mut RenderCtx::default());
+        s.stack[0].locals.push(point(0.0));
+        let two = opacity_field(&s.stack[0], &lin, &mut RenderCtx::default());
+        let c = 20 * 60 + 30;
+        assert!(
+            one.data[c] > 0.95,
+            "full point at its centre: {}",
+            one.data[c]
+        );
+        assert!((two.data[c] - 0.5).abs() < 0.02, "halved: {}", two.data[c]);
+        // Away from the centre (Σ w < 1) the neutral point still lowers the field.
+        for i in 0..one.data.len() {
+            assert!(two.data[i] <= one.data[i] + 1e-6);
+        }
+        // Master checkbox off: no field, the global opacity (0) rules.
+        let full = render(&img, &s, &mut RenderCtx::default());
+        s.stack[0].locals_enabled = false;
+        let off = render(&img, &s, &mut RenderCtx::default());
+        assert_eq!(off.data, img.data);
+        assert_ne!(full.data, img.data);
+    }
+
     /// Tiled render == whole render for every wired filter (BUILD_PLAN §12 phase 1).
     #[test]
     fn tiles_match_the_whole_render() {

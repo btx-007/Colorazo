@@ -3,11 +3,13 @@
 //! `colorazo [image]`
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod ai;
 mod app;
 mod custom;
 mod i18n;
 mod left;
 mod library;
+mod local;
 mod panel;
 mod prefs;
 mod render;

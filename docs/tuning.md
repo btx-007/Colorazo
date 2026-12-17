@@ -70,6 +70,10 @@ tuned (AGENTS.md rule 7).
   proxy, with its own measurement as a fallback.
 - **Infrared:** the glow (`screen(ir, blur)·tg`) is read as `lerp(ir, screen(ir, blur(ir, 1.5 %)), tg)` and acts
   in every method.
+- **Infrared tuning** (separate commit). On a real photo the exact formula made mottled leaves into white patches:
+  the foliage term switches on and off between neighbouring pixels, and the hard clamp cuts everything above white.
+  Now the foliage mask is blurred (σ 0.4 %), and values above 0.75 roll off softly toward 1
+  (`0.75 + 0.25·(1 − e^(−(x − 0.75)/0.25))`). Foliage is still bright and sky still dark.
 
 ## Performance targets (BUILD_PLAN §5.1)
 

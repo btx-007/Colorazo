@@ -1,6 +1,7 @@
 //! Infrared · `infrared` (BUILD_PLAN §6.39, guide p.312).
 //!
-//! IR proxy `ir = clamp01(0.20r + 1.40g − 0.60b + 0.6·F(p))` (foliage bright, sky dark), glow
+//! IR proxy `ir = 0.20r + 1.40g − 0.60b + 0.6·F(p)` (foliage bright, sky dark; tuned: F blurred 0.4 %, a soft
+//! shoulder above 0.75 instead of the hard clamp), glow
 //! `ir = lerp(ir, screen(ir, blur(ir, 1.5 %)), tg)`. B&W methods: grey `ir`; colour methods mix channels to false
 //! colour: Classic `(ir, r, g)`, Red Foliage `(max(ir, r), 0.6g, 0.8b + 0.2ir)`, Gold `(ir, 0.85ir + 0.15g, b)`.
 //! Then brightness and contrast on L; `out = lerp(p, result, tst)`.
@@ -47,10 +48,26 @@ pub fn look(n: usize) -> Option<Params> {
     })
 }
 
-/// The infrared proxy of an encoded pixel.
+/// Blur σ of the foliage term, % of the short side (tuning: see docs/tuning.md).
+pub const FOLIAGE_SIGMA_PCT: f32 = 0.4;
+/// Above this the proxy rolls off softly toward 1 instead of being cut (tuning).
+pub const SHOULDER: f32 = 0.75;
+
+/// Soft roll-off of values above [`SHOULDER`] toward 1.
 #[inline]
-pub fn ir_of(p: [f32; 3]) -> f32 {
-    (0.20 * p[0] + 1.40 * p[1] - 0.60 * p[2] + 0.6 * foliage(p)).clamp(0.0, 1.0)
+pub fn shoulder(x: f32) -> f32 {
+    if x <= SHOULDER {
+        x.max(0.0)
+    } else {
+        let r = 1.0 - SHOULDER;
+        SHOULDER + r * (1.0 - libm::expf(-(x - SHOULDER) / r))
+    }
+}
+
+/// The infrared proxy of an encoded pixel, with foliage weight `f` (0..1).
+#[inline]
+pub fn ir_of(p: [f32; 3], f: f32) -> f32 {
+    shoulder(0.20 * p[0] + 1.40 * p[1] - 0.60 * p[2] + 0.6 * f)
 }
 
 pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, _stats: Option<&Stats>) -> ImageE {
@@ -58,10 +75,22 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, _stats: Option<&Stats>) 
     if tst == 0.0 {
         return img.clone();
     }
+    // The foliage mask is blurred a little so mottled leaves do not turn into patches.
+    let f = GrayF32 {
+        w: img.w,
+        h: img.h,
+        data: img.data.iter().map(|q| foliage(*q)).collect(),
+    };
+    let f = azo_core::blur::gaussian_blur(&f, ctx.radii.px(FOLIAGE_SIGMA_PCT, &f));
     let mut ir = GrayF32 {
         w: img.w,
         h: img.h,
-        data: img.data.iter().map(|q| ir_of(*q)).collect(),
+        data: img
+            .data
+            .iter()
+            .zip(&f.data)
+            .map(|(q, fv)| ir_of(*q, *fv))
+            .collect(),
     };
     let tg = p.glow / 100.0;
     if tg > 0.0 {
@@ -97,10 +126,11 @@ pub fn measure(_img: &ImageE, _p: &Params, _ctx: &FilterCtx) -> Option<Stats> {
 }
 
 pub fn reach_pct(p: &Params) -> f32 {
+    let foliage = 2.0 * FOLIAGE_SIGMA_PCT;
     if p.glow > 0.0 {
-        2.0 * GLOW_SIGMA_PCT
+        foliage + 2.0 * GLOW_SIGMA_PCT
     } else {
-        0.0
+        foliage
     }
 }
 
@@ -130,7 +160,7 @@ mod tests {
         let p = FilterKind::Infrared.look(0).unwrap();
         let leaf = run(&p, &flat(2, 2, [0.3, 0.5, 0.2])).data[0];
         let sky = run(&p, &flat(2, 2, [0.4, 0.6, 0.9])).data[0];
-        assert!(leaf[0] > 0.8 && sky[0] < leaf[0]);
+        assert!(leaf[0] > 0.75 && sky[0] < 0.5 * leaf[0]);
         assert_eq!(leaf[0], leaf[2]);
     }
 }

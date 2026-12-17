@@ -1,5 +1,6 @@
 //! White Balance · `white_balance` (BUILD_PLAN §6.62).
 
+use super::controls::{slider, Control};
 use super::{PICKER_RADIUS_RANGE, SIGNED_RANGE};
 use serde::{Deserialize, Serialize};
 
@@ -37,3 +38,13 @@ impl Params {
         self.temperature = SIGNED_RANGE.clamp(self.temperature);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Custom {
+        key: "picked",
+        widget: "picker",
+    },
+    slider("picker_radius", "Picker Radius", PICKER_RADIUS_RANGE),
+    slider("temperature", "Temperature", SIGNED_RANGE),
+];

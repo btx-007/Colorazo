@@ -1,5 +1,6 @@
 //! Haze Removal · `haze` (BUILD_PLAN §6.7): the shared dark-channel haze removal of `azo-core`.
 
+use super::controls::{slider, Control};
 use serde::{Deserialize, Serialize};
 
 /// Intensity, % (slider default 0; look 01 sets 70).
@@ -16,3 +17,6 @@ impl Params {
         self.intensity = INTENSITY_RANGE.clamp(self.intensity);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[slider("intensity", "Intensity", INTENSITY_RANGE)];

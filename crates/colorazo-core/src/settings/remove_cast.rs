@@ -1,5 +1,6 @@
 //! Remove Color Cast · `remove_cast` (BUILD_PLAN §6.53).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -53,3 +54,19 @@ impl Params {
         self.brightness = SIGNED_RANGE.clamp(self.brightness);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "mode",
+        label: "Mode",
+        options: &[("auto", "Auto"), ("picked", "Picked")],
+    },
+    Control::Custom {
+        key: "picked",
+        widget: "picker",
+    },
+    slider("picker_radius", "Picker Radius", PICKER_RADIUS_RANGE),
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("brightness", "Brightness", SIGNED_RANGE),
+];

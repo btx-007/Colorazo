@@ -1,5 +1,6 @@
 //! Graduated Custom · `grad_custom` (BUILD_PLAN §6.33).
 
+use super::controls::{hue, slider, Control, GRADIENT};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,14 @@ impl Params {
         self.gradient.clamp();
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    hue("upper_hue", "Upper Hue", UPPER_HUE_RANGE),
+    slider("upper_strength", "Upper Strength", UPPER_STRENGTH_RANGE),
+    hue("lower_hue", "Lower Hue", LOWER_HUE_RANGE),
+    slider("lower_strength", "Lower Strength", LOWER_STRENGTH_RANGE),
+    GRADIENT[0],
+    GRADIENT[1],
+    GRADIENT[2],
+];

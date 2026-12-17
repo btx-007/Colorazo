@@ -1,5 +1,6 @@
 //! Graduated Fog · `grad_fog` (BUILD_PLAN §6.31).
 
+use super::controls::{slider, Control, GRADIENT};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -32,3 +33,12 @@ impl Params {
         self.gradient.clamp();
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("fog", "Fog", FOG_RANGE),
+    slider("blur", "Blur", BLUR_RANGE),
+    GRADIENT[0],
+    GRADIENT[1],
+    GRADIENT[2],
+];

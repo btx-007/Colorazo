@@ -1,5 +1,6 @@
 //! Style Toner · `style_toner` (BUILD_PLAN §6.48).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -67,3 +68,24 @@ impl Params {
         self.strength = STRENGTH_RANGE.clamp(self.strength);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "style",
+        label: "Style",
+        options: &[
+            ("cool_steel", "Cool Steel"),
+            ("warm_gold", "Warm Gold"),
+            ("cyan_print", "Cyan Print"),
+            ("sepia_color", "Sepia Color"),
+            ("rose", "Rose"),
+            ("teal_orange", "Teal Orange"),
+        ],
+    },
+    Control::Custom {
+        key: "variation",
+        widget: "variation",
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+];

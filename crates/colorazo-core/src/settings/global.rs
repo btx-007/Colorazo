@@ -1,5 +1,6 @@
 //! Global Adjustments · `global` (BUILD_PLAN §6.29).
 
+use super::controls::{hue, slider, Control};
 use super::{HUE_ROTATE_RANGE, SIGNED_RANGE};
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,17 @@ impl Params {
         *self == Self::default()
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("brightness", "Brightness", SIGNED_RANGE),
+    slider("contrast", "Contrast", SIGNED_RANGE),
+    slider("saturation", "Saturation", SIGNED_RANGE),
+    slider("structure", "Structure", SIGNED_RANGE),
+    slider("shadow", "Shadow", SIGNED_RANGE),
+    slider("warmth", "Warmth", SIGNED_RANGE),
+    slider("red", "Red", SIGNED_RANGE),
+    slider("green", "Green", SIGNED_RANGE),
+    slider("blue", "Blue", SIGNED_RANGE),
+    hue("hue", "Hue", HUE_ROTATE_RANGE),
+];

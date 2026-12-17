@@ -67,6 +67,13 @@ macro_rules! registry {
                 }
             }
 
+            /// What the GUI shows for this filter (`settings::controls`).
+            pub fn controls(self) -> &'static [crate::settings::controls::Control] {
+                match self {
+                    $(FilterKind::$variant => crate::settings::$m::CONTROLS),*
+                }
+            }
+
             /// Parameters from JSON (missing keys take their defaults; the result is clamped).
             pub fn parse_params(self, v: serde_json::Value) -> Result<FilterParams, serde_json::Error> {
                 let mut p = match self {
@@ -230,6 +237,56 @@ registry! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The GUI's control lists cover every setting, name only real settings, and their slider ranges are the
+    /// ranges `clamp` enforces (AGENTS.md rule 5).
+    #[test]
+    fn controls_match_the_settings() {
+        use crate::settings::controls::Control;
+        for &k in FilterKind::ALL {
+            let v = k.default_params().to_value();
+            let obj = v.as_object().expect("params are a JSON object");
+            let controls = k.controls();
+            let keys: alloc::vec::Vec<&str> = controls.iter().flat_map(|c| c.keys()).collect();
+            for key in obj.keys() {
+                assert!(
+                    keys.contains(&key.as_str()),
+                    "{k:?}: no control for `{key}`"
+                );
+            }
+            for key in &keys {
+                assert!(obj.contains_key(*key), "{k:?}: control for unknown `{key}`");
+            }
+            let mut sliders = alloc::vec::Vec::new();
+            for c in controls {
+                match c {
+                    Control::Advanced(cs) => sliders.extend(cs.iter()),
+                    c => sliders.push(c),
+                }
+            }
+            for c in sliders {
+                if let Control::Choice { key, options, .. } = c {
+                    for (value, _) in *options {
+                        let mut o = obj.clone();
+                        o.insert((*key).into(), serde_json::json!(value));
+                        let p = k
+                            .parse_params(serde_json::Value::Object(o))
+                            .unwrap_or_else(|e| panic!("{k:?}.{key} = {value}: {e}"));
+                        assert_eq!(p.to_value()[*key], serde_json::json!(value), "{k:?}.{key}");
+                    }
+                }
+                if let Control::Slider { key, range, .. } = c {
+                    for end in [range.min, range.max] {
+                        let mut o = obj.clone();
+                        o.insert((*key).into(), serde_json::json!(end));
+                        let p = k.parse_params(serde_json::Value::Object(o)).unwrap();
+                        let got = p.to_value()[*key].as_f64().unwrap() as f32;
+                        assert_eq!(got, end, "{k:?}.{key}: range end {end} is clamped to {got}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn ids_are_unique_and_round_trip() {

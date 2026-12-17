@@ -1,5 +1,6 @@
 //! Color Contrast · `color_contrast` (BUILD_PLAN §6.11).
 
+use super::controls::{hue, slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,11 @@ impl Params {
         self.saturation = SATURATION_RANGE.clamp(self.saturation);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    hue("hue", "Hue", HUE_RANGE),
+    slider("contrast", "Contrast", CONTRAST_RANGE),
+    slider("brightness", "Brightness", BRIGHTNESS_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+];

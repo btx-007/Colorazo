@@ -1,5 +1,6 @@
 //! Levels & Curves · `curves` (BUILD_PLAN §6.41): the shared levels and curves of `azo-core`.
 
+use super::controls::Control;
 use azo_core::settings::repair_curve;
 pub use azo_core::settings::{
     curve_is_identity, identity_curve, CurveChannel, Curves, Levels, LEVELS_HIGHLIGHTS_RANGE,
@@ -38,3 +39,15 @@ impl Params {
             && curve_is_identity(&c.blue)
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Custom {
+        key: "levels",
+        widget: "levels",
+    },
+    Control::Custom {
+        key: "curves",
+        widget: "curves",
+    },
+];

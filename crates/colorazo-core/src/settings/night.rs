@@ -1,5 +1,6 @@
 //! Night Look · `night` (BUILD_PLAN §6.43).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -62,3 +63,22 @@ impl Params {
         self.color_strength = COLOR_STRENGTH_RANGE.clamp(self.color_strength);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("blur", "Blur", BLUR_RANGE),
+    slider("contrast", "Contrast", CONTRAST_RANGE),
+    slider("brightness", "Brightness", BRIGHTNESS_RANGE),
+    Control::Choice {
+        key: "color",
+        label: "Color",
+        options: &[
+            ("neutral", "Neutral"),
+            ("blue", "Blue"),
+            ("green", "Green"),
+            ("violet", "Violet"),
+            ("amber", "Amber"),
+        ],
+    },
+    slider("color_strength", "Color Strength", COLOR_STRENGTH_RANGE),
+];

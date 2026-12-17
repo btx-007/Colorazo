@@ -1,5 +1,6 @@
 //! Vibrance & Warmth · `vibrance_warmth` (BUILD_PLAN §6.5).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -35,3 +36,10 @@ impl Params {
         self.warmth = WARMTH_RANGE.clamp(self.warmth);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("saturation", "Saturation", SATURATION_RANGE),
+    slider("vibrance", "Vibrance", VIBRANCE_RANGE),
+    slider("warmth", "Warmth", WARMTH_RANGE),
+];

@@ -1,5 +1,6 @@
 //! Paper Toner · `paper_toner` (BUILD_PLAN §6.46). The toning list is the shared one of `azo-core`.
 
+use super::controls::{slider, Control};
 use super::*;
 use alloc::string::{String, ToString};
 use serde::{Deserialize, Serialize};
@@ -35,3 +36,12 @@ impl Params {
         }
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Custom {
+        key: "toner",
+        widget: "toning",
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+];

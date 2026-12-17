@@ -5,6 +5,7 @@
 //! Every struct has `#[serde(default)]`: missing keys take their defaults and unknown keys are ignored.
 
 pub use azo_core::settings::Range;
+pub mod controls;
 
 pub mod autumn;
 pub mod bicolor;

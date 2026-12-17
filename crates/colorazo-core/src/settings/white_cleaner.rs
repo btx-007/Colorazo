@@ -1,5 +1,6 @@
 //! White Cleaner · `white_cleaner` (BUILD_PLAN §6.63).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -35,3 +36,10 @@ impl Params {
         self.reach = REACH_RANGE.clamp(self.reach);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("threshold", "Threshold", THRESHOLD_RANGE),
+    slider("reach", "Reach", REACH_RANGE),
+];

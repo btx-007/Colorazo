@@ -1,5 +1,6 @@
 //! Skin Smoothing · `skin` (BUILD_PLAN §6.19).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -53,3 +54,16 @@ impl Params {
         self.large_details = LARGE_DETAILS_RANGE.clamp(self.large_details);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Custom {
+        key: "skin_color",
+        widget: "skin_picker",
+    },
+    slider("picker_radius", "Picker Radius", PICKER_RADIUS_RANGE),
+    slider("color_reach", "Color Reach", COLOR_REACH_RANGE),
+    slider("small_details", "Small Details", SMALL_DETAILS_RANGE),
+    slider("medium_details", "Medium Details", MEDIUM_DETAILS_RANGE),
+    slider("large_details", "Large Details", LARGE_DETAILS_RANGE),
+];

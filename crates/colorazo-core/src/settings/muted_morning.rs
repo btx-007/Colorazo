@@ -1,5 +1,6 @@
 //! Muted Morning · `muted_morning` (BUILD_PLAN §6.44).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -63,3 +64,22 @@ impl Params {
         self.softness = SOFTNESS_RANGE.clamp(self.softness);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "color",
+        label: "Color",
+        options: &[
+            ("neutral", "Neutral"),
+            ("green", "Green"),
+            ("brown", "Brown"),
+            ("violet", "Violet"),
+        ],
+    },
+    slider("grain", "Grain", GRAIN_RANGE),
+    slider("brightness", "Brightness", SIGNED_RANGE),
+    slider("contrast", "Contrast", CONTRAST_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+    slider("softness", "Softness", SOFTNESS_RANGE),
+];

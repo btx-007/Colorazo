@@ -1,5 +1,6 @@
 //! Solarization · `solarize` (BUILD_PLAN §6.56).
 
+use super::controls::{slider, Control};
 use super::{Range, SIGNED_RANGE};
 use serde::{Deserialize, Serialize};
 
@@ -42,3 +43,15 @@ impl Params {
         self.saturation = SIGNED_RANGE.clamp(self.saturation);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "method",
+        label: "Method",
+        options: &[("color", "Color"), ("bw", "Bw")],
+    },
+    slider("threshold", "Threshold", THRESHOLD_RANGE),
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("saturation", "Saturation", SIGNED_RANGE),
+];

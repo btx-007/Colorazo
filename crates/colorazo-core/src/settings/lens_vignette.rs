@@ -1,5 +1,6 @@
 //! Lens Vignette · `lens_vignette` (BUILD_PLAN §6.61).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -43,3 +44,14 @@ impl Params {
         });
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("amount", "Amount", AMOUNT_RANGE),
+    slider("size", "Size", SIZE_RANGE),
+    slider("shape", "Shape", SHAPE_RANGE),
+    Control::Point {
+        key: "center",
+        label: "Center",
+    },
+];

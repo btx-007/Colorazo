@@ -1,5 +1,6 @@
 //! Texture Contrast · `texture_contrast` (BUILD_PLAN §6.58).
 
+use super::controls::{slider, Control};
 use super::{Range, SIGNED_RANGE};
 use serde::{Deserialize, Serialize};
 
@@ -61,3 +62,21 @@ impl Params {
         self.saturation = SIGNED_RANGE.clamp(self.saturation);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("highlights", "Highlights", BAND_RANGE),
+    slider("midtones", "Midtones", BAND_RANGE),
+    slider("shadows", "Shadows", BAND_RANGE),
+    slider("saturation", "Saturation", SIGNED_RANGE),
+    Control::Choice {
+        key: "type",
+        label: "Type",
+        options: &[
+            ("standard", "Standard"),
+            ("strong", "Strong"),
+            ("fine", "Fine"),
+            ("soft", "Soft"),
+        ],
+    },
+];

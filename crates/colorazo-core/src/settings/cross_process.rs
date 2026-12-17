@@ -1,5 +1,6 @@
 //! Cross Processing · `cross_process` (BUILD_PLAN §6.14). The curves are in `presets::cross`.
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -53,3 +54,22 @@ impl Params {
         self.strength = STRENGTH_RANGE.clamp(self.strength);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "method",
+        label: "Method",
+        options: &[
+            ("N1", "N1"),
+            ("N2", "N2"),
+            ("N3", "N3"),
+            ("N4", "N4"),
+            ("S1", "S1"),
+            ("S2", "S2"),
+            ("S3", "S3"),
+            ("S4", "S4"),
+        ],
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+];

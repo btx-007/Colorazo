@@ -1,5 +1,6 @@
 //! Infrared · `infrared` (BUILD_PLAN §6.39).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -58,3 +59,22 @@ impl Params {
         self.strength = STRENGTH_RANGE.clamp(self.strength);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "method",
+        label: "Method",
+        options: &[
+            ("bw_ir", "Bw Ir"),
+            ("bw_ir_glow", "Bw Ir Glow"),
+            ("color_ir_classic", "Color Ir Classic"),
+            ("color_ir_red_foliage", "Color Ir Red Foliage"),
+            ("color_ir_gold", "Color Ir Gold"),
+        ],
+    },
+    slider("brightness", "Brightness", SIGNED_RANGE),
+    slider("contrast", "Contrast", SIGNED_RANGE),
+    slider("glow", "Glow", GLOW_RANGE),
+    slider("strength", "Strength", STRENGTH_RANGE),
+];

@@ -1,5 +1,6 @@
 //! Reflector · `reflector` (BUILD_PLAN §6.52).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -65,3 +66,23 @@ impl Params {
         self.angle = ANGLE_RANGE.clamp(self.angle);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "light",
+        label: "Light",
+        options: &[
+            ("gold", "Gold"),
+            ("soft_gold", "Soft Gold"),
+            ("silver", "Silver"),
+        ],
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("falloff", "Falloff", FALLOFF_RANGE),
+    Control::Point {
+        key: "source",
+        label: "Source",
+    },
+    slider("angle", "Angle", ANGLE_RANGE),
+];

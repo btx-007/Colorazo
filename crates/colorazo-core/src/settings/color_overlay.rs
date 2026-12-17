@@ -1,5 +1,6 @@
 //! Color Overlay · `color_overlay` (BUILD_PLAN §6.9).
 
+use super::controls::{hue, slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,19 @@ impl Params {
         self.original_saturation = ORIGINAL_SATURATION_RANGE.clamp(self.original_saturation);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    hue("hue", "Hue", HUE_RANGE),
+    slider(
+        "color_saturation",
+        "Color Saturation",
+        COLOR_SATURATION_RANGE,
+    ),
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider(
+        "original_saturation",
+        "Original Saturation",
+        ORIGINAL_SATURATION_RANGE,
+    ),
+];

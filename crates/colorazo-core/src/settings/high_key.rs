@@ -1,5 +1,6 @@
 //! High Key · `high_key` (BUILD_PLAN §6.36).
 
+use super::controls::{slider, Control};
 use super::Range;
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,15 @@ impl Params {
         self.black_protection = BLACK_PROTECTION_RANGE.clamp(self.black_protection);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("brightness", "Brightness", BRIGHTNESS_RANGE),
+    slider("contrast", "Contrast", CONTRAST_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+    slider(
+        "black_protection",
+        "Black Protection",
+        BLACK_PROTECTION_RANGE,
+    ),
+];

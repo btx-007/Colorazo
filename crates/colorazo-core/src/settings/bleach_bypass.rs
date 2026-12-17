@@ -1,5 +1,6 @@
 //! Bleach Bypass · `bleach_bypass` (BUILD_PLAN §6.4).
 
+use super::controls::{slider, Control};
 use super::Range;
 use serde::{Deserialize, Serialize};
 
@@ -45,3 +46,12 @@ impl Params {
         self.warmth = WARMTH_RANGE.clamp(self.warmth);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("brightness", "Brightness", BRIGHTNESS_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+    slider("global_contrast", "Global Contrast", GLOBAL_CONTRAST_RANGE),
+    slider("local_contrast", "Local Contrast", LOCAL_CONTRAST_RANGE),
+    slider("warmth", "Warmth", WARMTH_RANGE),
+];

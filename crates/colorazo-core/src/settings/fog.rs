@@ -1,5 +1,6 @@
 //! Fog · `fog` (BUILD_PLAN §6.26).
 
+use super::controls::{hue, slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -45,3 +46,12 @@ impl Params {
         self.fog_tint = FOG_TINT_RANGE.clamp(self.fog_tint);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("fog", "Fog", FOG_RANGE),
+    slider("blur", "Blur", BLUR_RANGE),
+    slider("fog_brightness", "Fog Brightness", FOG_BRIGHTNESS_RANGE),
+    hue("fog_hue", "Fog Hue", FOG_HUE_RANGE),
+    slider("fog_tint", "Fog Tint", FOG_TINT_RANGE),
+];

@@ -1,5 +1,6 @@
 //! Two-Color Filter · `bicolor` (BUILD_PLAN §6.2).
 
+use super::controls::{Control, GRADIENT};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -68,3 +69,26 @@ impl Params {
         self.gradient.clamp();
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "set",
+        label: "Set",
+        options: &[
+            ("cool_warm", "Cool Warm"),
+            ("moss", "Moss"),
+            ("violet_rose", "Violet Rose"),
+            ("teal_magenta", "Teal Magenta"),
+            ("sky_sand", "Sky Sand"),
+            ("green_brown", "Green Brown"),
+        ],
+    },
+    Control::Custom {
+        key: "variation",
+        widget: "variation",
+    },
+    GRADIENT[0],
+    GRADIENT[1],
+    GRADIENT[2],
+];

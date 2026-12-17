@@ -1,5 +1,6 @@
 //! Black & White · `bw` (BUILD_PLAN §6.1).
 
+use super::controls::{hue, slider, Control};
 use super::{Range, SIGNED_RANGE};
 use serde::{Deserialize, Serialize};
 
@@ -68,3 +69,24 @@ impl Params {
         self.dynamic = DYNAMIC_RANGE.clamp(self.dynamic);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "mode",
+        label: "Mode",
+        options: &[
+            ("conversion", "Conversion"),
+            ("tonal_enhancer", "Tonal Enhancer"),
+            ("dynamic_contrast", "Dynamic Contrast"),
+        ],
+    },
+    hue("filter_hue", "Filter Hue", FILTER_HUE_RANGE),
+    slider("filter_strength", "Filter Strength", FILTER_STRENGTH_RANGE),
+    slider("brightness", "Brightness", SIGNED_RANGE),
+    slider("contrast", "Contrast", SIGNED_RANGE),
+    slider("highlights", "Highlights", SIGNED_RANGE),
+    slider("midtones", "Midtones", SIGNED_RANGE),
+    slider("shadows", "Shadows", SIGNED_RANGE),
+    slider("dynamic", "Dynamic", DYNAMIC_RANGE),
+];

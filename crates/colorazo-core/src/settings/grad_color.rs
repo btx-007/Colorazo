@@ -1,5 +1,6 @@
 //! Graduated Color · `grad_color` (BUILD_PLAN §6.30).
 
+use super::controls::{slider, Control, GRADIENT};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -72,3 +73,25 @@ impl Params {
         self.gradient.clamp();
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "color",
+        label: "Color",
+        options: &[
+            ("blue_sky", "Blue Sky"),
+            ("tobacco", "Tobacco"),
+            ("orange", "Orange"),
+            ("sunset", "Sunset"),
+            ("green", "Green"),
+            ("magenta", "Magenta"),
+            ("coral", "Coral"),
+            ("gray", "Gray"),
+        ],
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+    GRADIENT[0],
+    GRADIENT[1],
+    GRADIENT[2],
+];

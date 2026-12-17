@@ -1,5 +1,6 @@
 //! Color Grading · `color_grading` (BUILD_PLAN §6.8).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -66,3 +67,24 @@ impl Params {
         self.balance = BALANCE_RANGE.clamp(self.balance);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Custom {
+        key: "global",
+        widget: "grade",
+    },
+    Control::Custom {
+        key: "shadows",
+        widget: "grade",
+    },
+    Control::Custom {
+        key: "midtones",
+        widget: "grade",
+    },
+    Control::Custom {
+        key: "highlights",
+        widget: "grade",
+    },
+    slider("balance", "Balance", BALANCE_RANGE),
+];

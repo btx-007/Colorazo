@@ -1,6 +1,7 @@
 //! Halation · `halation` (BUILD_PLAN §6.34). All sliders default to 0 (off); look 01 Classic is what a newly
 //! added filter gets (guide p.303).
 
+use super::controls::{hue, slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -48,3 +49,19 @@ impl Params {
         self.hue = HUE_RANGE.clamp(self.hue);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("intensity", "Intensity", PCT_RANGE),
+    slider("spread", "Spread", PCT_RANGE),
+    slider("sensitivity", "Sensitivity", PCT_RANGE),
+    Control::Advanced(&[
+        slider("blur", "Blur", PCT_RANGE),
+        slider("glow", "Glow", PCT_RANGE),
+    ]),
+    Control::Switch {
+        key: "colorization",
+        label: "Colorization",
+    },
+    hue("hue", "Hue", HUE_RANGE),
+];

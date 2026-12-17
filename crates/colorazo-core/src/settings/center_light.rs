@@ -1,5 +1,6 @@
 //! Center Light · `center_light` (BUILD_PLAN §6.16).
 
+use super::controls::{slider, Control};
 use super::Range;
 pub use azo_core::settings::VIGNETTE_CENTER_RANGE as CENTER_RANGE;
 use serde::{Deserialize, Serialize};
@@ -42,3 +43,23 @@ impl Params {
         self.border_brightness = BORDER_BRIGHTNESS_RANGE.clamp(self.border_brightness);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Point {
+        key: "center",
+        label: "Center",
+    },
+    slider("shape", "Shape", SHAPE_RANGE),
+    slider("center_size", "Center Size", CENTER_SIZE_RANGE),
+    slider(
+        "center_brightness",
+        "Center Brightness",
+        CENTER_BRIGHTNESS_RANGE,
+    ),
+    slider(
+        "border_brightness",
+        "Border Brightness",
+        BORDER_BRIGHTNESS_RANGE,
+    ),
+];

@@ -1,5 +1,6 @@
 //! Soft Focus · `soft_focus` (BUILD_PLAN §6.6).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -54,3 +55,17 @@ impl Params {
         self.highlights = HIGHLIGHTS_RANGE.clamp(self.highlights);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "method",
+        label: "Method",
+        options: &[("blur", "Blur"), ("spread", "Spread"), ("double", "Double")],
+    },
+    slider("diffused_detail", "Diffused Detail", DIFFUSED_DETAIL_RANGE),
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("brightness", "Brightness", SIGNED_RANGE),
+    slider("shadows", "Shadows", SHADOWS_RANGE),
+    slider("highlights", "Highlights", HIGHLIGHTS_RANGE),
+];

@@ -1,5 +1,6 @@
 //! Two-Color Custom · `bicolor_custom` (BUILD_PLAN §6.3).
 
+use super::controls::{hue, slider, Control, GRADIENT};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -39,3 +40,13 @@ impl Params {
         self.gradient.clamp();
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    hue("upper_hue", "Upper Hue", UPPER_HUE_RANGE),
+    hue("lower_hue", "Lower Hue", LOWER_HUE_RANGE),
+    slider("strength", "Strength", STRENGTH_RANGE),
+    GRADIENT[0],
+    GRADIENT[1],
+    GRADIENT[2],
+];

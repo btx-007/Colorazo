@@ -1,5 +1,6 @@
 //! HSL · `hsl` (BUILD_PLAN §6.35): eight colour channels plus a global channel.
 
+use super::controls::{slider, Control};
 use super::{HUE_ROTATE_RANGE, PICKER_RADIUS_RANGE, SIGNED_RANGE};
 use azo_core::settings::HUE_TRAP_RANGE;
 use serde::{Deserialize, Serialize};
@@ -133,3 +134,24 @@ impl Params {
         self.global == Global::default() && self.channels.iter().all(Channel::is_neutral)
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Custom {
+        key: "global",
+        widget: "hsl",
+    },
+    Control::Custom {
+        key: "channels",
+        widget: "hsl",
+    },
+    slider("picker_radius", "Picker Radius", PICKER_RADIUS_RANGE),
+    Control::Custom {
+        key: "selected",
+        widget: "hsl",
+    },
+    Control::Switch {
+        key: "chain",
+        label: "Chain",
+    },
+];

@@ -1,6 +1,7 @@
 //! Film Grain · `film_grain` (BUILD_PLAN §6.24): the shared "original grain" engine on Oklab L, plus
 //! optional chroma grain.
 
+use super::controls::{slider, Control};
 use serde::{Deserialize, Serialize};
 
 /// Grain per pixel: 500 = finest (no visible grain), lower = coarser.
@@ -35,3 +36,10 @@ impl Params {
         self.color_grain = COLOR_GRAIN_RANGE.clamp(self.color_grain);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("grain_per_pixel", "Grain Per Pixel", GRAIN_PER_PIXEL_RANGE),
+    slider("hardness", "Hardness", HARDNESS_RANGE),
+    slider("color_grain", "Color Grain", COLOR_GRAIN_RANGE),
+];

@@ -1,5 +1,6 @@
 //! Detail Boost · `detail_boost` (BUILD_PLAN §6.17).
 
+use super::controls::{slider, Control};
 use super::{Range, SIGNED_RANGE};
 use serde::{Deserialize, Serialize};
 
@@ -53,3 +54,15 @@ impl Params {
         self.saturation = SIGNED_RANGE.clamp(self.saturation);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("detail", "Detail", DETAIL_RANGE),
+    slider("contrast", "Contrast", SIGNED_RANGE),
+    slider("saturation", "Saturation", SIGNED_RANGE),
+    Control::Choice {
+        key: "radius",
+        label: "Radius",
+        options: &[("small", "Small"), ("normal", "Normal"), ("large", "Large")],
+    },
+];

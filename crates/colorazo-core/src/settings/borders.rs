@@ -1,5 +1,6 @@
 //! Image Borders · `borders` (BUILD_PLAN §6.37): the shared border types of `azo-core`, in black or white.
 
+use super::controls::{slider, Control};
 use alloc::string::{String, ToString};
 pub use azo_core::settings::{BORDER_SIZE_RANGE, BORDER_SPREAD_RANGE, BORDER_STYLE_RANGE, OFF};
 use serde::{Deserialize, Serialize};
@@ -59,3 +60,23 @@ impl Params {
         self.style = BORDER_STYLE_RANGE.clamp(self.style);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Custom {
+        key: "border_id",
+        widget: "border_type",
+    },
+    slider("size", "Size", BORDER_SIZE_RANGE),
+    slider("spread", "Spread", BORDER_SPREAD_RANGE),
+    slider("style", "Style", BORDER_STYLE_RANGE),
+    Control::Custom {
+        key: "seed",
+        widget: "seed",
+    },
+    Control::Choice {
+        key: "colour",
+        label: "Colour",
+        options: &[("black", "Black"), ("white", "White")],
+    },
+];

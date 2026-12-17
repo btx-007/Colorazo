@@ -1,6 +1,7 @@
 //! Vignette · `vignette` (BUILD_PLAN §6.59): the shared vignette of `azo-core`, as a luminance multiplier
 //! in linear light.
 
+use super::controls::{slider, Control};
 pub use azo_core::settings::{
     VIGNETTE_AMOUNT_RANGE, VIGNETTE_CENTER_RANGE, VIGNETTE_SHAPE_RANGE, VIGNETTE_SIZE_RANGE,
 };
@@ -37,3 +38,14 @@ impl Params {
         self.center = self.center.map(|v| VIGNETTE_CENTER_RANGE.clamp(v));
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("amount", "Amount", VIGNETTE_AMOUNT_RANGE),
+    slider("shape", "Shape", VIGNETTE_SHAPE_RANGE),
+    slider("size", "Size", VIGNETTE_SIZE_RANGE),
+    Control::Point {
+        key: "center",
+        label: "Center",
+    },
+];

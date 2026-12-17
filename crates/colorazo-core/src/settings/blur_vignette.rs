@@ -1,5 +1,6 @@
 //! Blur Vignette · `blur_vignette` (BUILD_PLAN §6.60).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -46,3 +47,15 @@ impl Params {
         });
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("transition", "Transition", TRANSITION_RANGE),
+    slider("size", "Size", SIZE_RANGE),
+    slider("shape", "Shape", SHAPE_RANGE),
+    Control::Point {
+        key: "center",
+        label: "Center",
+    },
+];

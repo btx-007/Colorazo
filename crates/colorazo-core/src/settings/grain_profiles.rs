@@ -1,6 +1,7 @@
 //! Grain Profiles · `grain_profiles` (BUILD_PLAN §6.25): the shared grain profiles of `azo-core` (the
 //! black-and-white list and the 8 colour profiles) on Oklab L.
 
+use super::controls::{slider, Control};
 use alloc::string::{String, ToString};
 pub use azo_core::settings::{FILM_GRAIN_INTENSITY_RANGE, FILM_GRAIN_SIZE_RANGE};
 use serde::{Deserialize, Serialize};
@@ -38,3 +39,13 @@ impl Params {
         self.grain_size = FILM_GRAIN_SIZE_RANGE.clamp(self.grain_size);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Custom {
+        key: "profile",
+        widget: "grain_profile",
+    },
+    slider("intensity", "Intensity", FILM_GRAIN_INTENSITY_RANGE),
+    slider("grain_size", "Grain Size", FILM_GRAIN_SIZE_RANGE),
+];

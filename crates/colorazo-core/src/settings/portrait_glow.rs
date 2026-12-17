@@ -1,5 +1,6 @@
 //! Portrait Glow · `portrait_glow` (BUILD_PLAN §6.28).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,11 @@ impl Params {
         self.softness = SOFTNESS_RANGE.clamp(self.softness);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("glow", "Glow", GLOW_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+    slider("glow_warmth", "Glow Warmth", GLOW_WARMTH_RANGE),
+    slider("softness", "Softness", SOFTNESS_RANGE),
+];

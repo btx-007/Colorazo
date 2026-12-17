@@ -1,5 +1,6 @@
 //! Foliage · `foliage` (BUILD_PLAN §6.27).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,18 @@ impl Params {
         self.leaf_colors = LEAF_COLORS_RANGE.clamp(self.leaf_colors);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "method",
+        label: "Method",
+        options: &[
+            ("enhance", "Enhance"),
+            ("deepen", "Deepen"),
+            ("golden", "Golden"),
+        ],
+    },
+    slider("foliage", "Foliage", FOLIAGE_RANGE),
+    slider("leaf_colors", "Leaf Colors", LEAF_COLORS_RANGE),
+];

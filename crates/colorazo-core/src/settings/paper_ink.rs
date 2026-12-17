@@ -1,5 +1,6 @@
 //! Paper & Ink · `paper_ink` (BUILD_PLAN §6.40).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -67,3 +68,22 @@ impl Params {
         self.contrast = SIGNED_RANGE.clamp(self.contrast);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "style",
+        label: "Style",
+        options: &[
+            ("warm_paper", "Warm Paper"),
+            ("cool_paper", "Cool Paper"),
+            ("brown_ink", "Brown Ink"),
+            ("blue_ink", "Blue Ink"),
+            ("green_ink", "Green Ink"),
+            ("plum", "Plum"),
+        ],
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("brightness", "Brightness", SIGNED_RANGE),
+    slider("contrast", "Contrast", SIGNED_RANGE),
+];

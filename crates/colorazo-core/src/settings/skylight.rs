@@ -1,5 +1,6 @@
 //! Skylight · `skylight` (BUILD_PLAN §6.55).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -25,3 +26,6 @@ impl Params {
         self.strength = STRENGTH_RANGE.clamp(self.strength);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[slider("strength", "Strength", STRENGTH_RANGE)];

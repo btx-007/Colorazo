@@ -1,5 +1,6 @@
 //! Deep Contrast · `deep_contrast` (BUILD_PLAN §6.15).
 
+use super::controls::{slider, Control};
 use super::Range;
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,11 @@ impl Params {
         self.saturation = SATURATION_RANGE.clamp(self.saturation);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("detail", "Detail", DETAIL_RANGE),
+    slider("dark_contrast", "Dark Contrast", DARK_CONTRAST_RANGE),
+    slider("brightness", "Brightness", BRIGHTNESS_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+];

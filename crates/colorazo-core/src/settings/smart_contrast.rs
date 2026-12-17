@@ -1,5 +1,6 @@
 //! Smart Contrast · `smart_contrast` (BUILD_PLAN §6.51).
 
+use super::controls::{slider, Control};
 use super::Range;
 use serde::{Deserialize, Serialize};
 
@@ -35,3 +36,10 @@ impl Params {
         self.dynamic = DYNAMIC_RANGE.clamp(self.dynamic);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("cast", "Cast", CAST_RANGE),
+    slider("contrast", "Contrast", CONTRAST_RANGE),
+    slider("dynamic", "Dynamic", DYNAMIC_RANGE),
+];

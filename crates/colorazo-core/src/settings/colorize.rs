@@ -1,5 +1,6 @@
 //! Colorize · `colorize` (BUILD_PLAN §6.10).
 
+use super::controls::{hue, slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -52,3 +53,27 @@ impl Params {
         self.contrast = SIGNED_RANGE.clamp(self.contrast);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "method",
+        label: "Method",
+        options: &[
+            ("soft_light", "Soft Light"),
+            ("color", "Color"),
+            ("overlay", "Overlay"),
+            ("multiply", "Multiply"),
+            ("screen", "Screen"),
+        ],
+    },
+    hue("hue", "Hue", HUE_RANGE),
+    slider(
+        "color_saturation",
+        "Color Saturation",
+        COLOR_SATURATION_RANGE,
+    ),
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("brightness", "Brightness", SIGNED_RANGE),
+    slider("contrast", "Contrast", SIGNED_RANGE),
+];

@@ -1,6 +1,7 @@
 //! The Film Looks (BUILD_PLAN §6.20–6.23): one shared model, one `Params` type per family (they differ only in
 //! their default film). Choosing a film loads its [`FilmDetails`]; editing a detail makes a custom film.
 
+use super::controls::{hue, slider, Control};
 use super::*;
 use crate::presets::films::Film;
 use serde::{Deserialize, Serialize};
@@ -96,10 +97,40 @@ impl FilmDetails {
     }
 }
 
+/// The film details of the GUI (folded under "Film details").
+pub const DETAIL_CONTROLS: &[Control] = &[
+    slider("gamma_r", "Red Gamma", GAMMA_RANGE),
+    slider("gamma_g", "Green Gamma", GAMMA_RANGE),
+    slider("gamma_b", "Blue Gamma", GAMMA_RANGE),
+    slider("lift", "Lift", LIFT_RANGE),
+    slider("contrast", "Contrast", SIGNED_RANGE),
+    slider("saturation", "Saturation", SIGNED_RANGE),
+    hue("shadow_hue", "Shadow Hue", hue_range(0.0)),
+    slider("shadow_tint", "Shadow Tint", TINT_RANGE),
+    hue("highlight_hue", "Highlight Hue", hue_range(0.0)),
+    slider("highlight_tint", "Highlight Tint", TINT_RANGE),
+    slider("fade", "Fade", FADE_RANGE),
+    slider("grain", "Grain", GRAIN_RANGE),
+    slider("grain_size", "Grain Size", GRAIN_SIZE_RANGE),
+    slider("vignette", "Vignette", VIGNETTE_RANGE),
+];
+
+/// What the GUI shows for every film family (`settings::controls`). The film menu lists the family's
+/// table (`presets::films`).
+pub const CONTROLS: &[Control] = &[
+    Control::Custom {
+        key: "film",
+        widget: "film",
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+    Control::Advanced(DETAIL_CONTROLS),
+];
+
 /// Defines the `Params` of one film family (`$table`: its film list; the first film is the default).
 macro_rules! film_family {
     ($table:expr) => {
         use crate::presets::films::Film;
+        pub use crate::settings::film_look::CONTROLS;
         use crate::settings::film_look::{FilmDetails, STRENGTH_RANGE};
         use alloc::string::{String, ToString};
         use serde::{Deserialize, Serialize};

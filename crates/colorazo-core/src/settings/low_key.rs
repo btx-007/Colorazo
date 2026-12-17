@@ -1,5 +1,6 @@
 //! Low Key · `low_key` (BUILD_PLAN §6.42).
 
+use super::controls::{slider, Control};
 use super::Range;
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,15 @@ impl Params {
         self.highlight_protection = HIGHLIGHT_PROTECTION_RANGE.clamp(self.highlight_protection);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("darkness", "Darkness", DARKNESS_RANGE),
+    slider("contrast", "Contrast", CONTRAST_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+    slider(
+        "highlight_protection",
+        "Highlight Protection",
+        HIGHLIGHT_PROTECTION_RANGE,
+    ),
+];

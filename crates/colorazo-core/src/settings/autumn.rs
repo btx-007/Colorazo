@@ -1,5 +1,6 @@
 //! Autumn Warmth · `autumn` (BUILD_PLAN §6.38).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -50,3 +51,14 @@ impl Params {
         self.saturation = SATURATION_RANGE.clamp(self.saturation);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "method",
+        label: "Method",
+        options: &[("gold", "Gold"), ("amber", "Amber"), ("red", "Red")],
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+];

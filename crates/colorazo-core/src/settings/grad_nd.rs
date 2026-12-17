@@ -1,5 +1,6 @@
 //! Graduated ND · `grad_nd` (BUILD_PLAN §6.32).
 
+use super::controls::{slider, Control, GRADIENT};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -34,3 +35,12 @@ impl Params {
         self.gradient.clamp();
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("upper", "Upper", UPPER_RANGE),
+    slider("lower", "Lower", LOWER_RANGE),
+    GRADIENT[0],
+    GRADIENT[1],
+    GRADIENT[2],
+];

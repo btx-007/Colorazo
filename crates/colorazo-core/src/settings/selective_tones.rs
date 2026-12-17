@@ -1,5 +1,6 @@
 //! Selective Tones · `selective_tones` (BUILD_PLAN §6.54): the shared selective tones of `azo-core` on Oklab L.
 
+use super::controls::{slider, Control};
 use super::SIGNED_RANGE;
 use serde::{Deserialize, Serialize};
 
@@ -30,3 +31,11 @@ impl Params {
         *self == Self::default()
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("highlights", "Highlights", TONE_RANGE),
+    slider("midtones", "Midtones", TONE_RANGE),
+    slider("shadows", "Shadows", TONE_RANGE),
+    slider("blacks", "Blacks", TONE_RANGE),
+];

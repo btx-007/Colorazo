@@ -1,5 +1,6 @@
 //! Pastel · `pastel` (BUILD_PLAN §6.47).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -40,3 +41,11 @@ impl Params {
         self.softness = SOFTNESS_RANGE.clamp(self.softness);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("brightness", "Brightness", BRIGHTNESS_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+    slider("softness", "Softness", SOFTNESS_RANGE),
+];

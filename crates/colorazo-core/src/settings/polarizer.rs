@@ -1,5 +1,6 @@
 //! Polarizer · `polarizer` (BUILD_PLAN §6.49).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -30,3 +31,9 @@ impl Params {
         self.rotation = ROTATION_RANGE.clamp(self.rotation);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("rotation", "Rotation", ROTATION_RANGE),
+];

@@ -1,5 +1,6 @@
 //! Old Photo · `old_photo` (BUILD_PLAN §6.45).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -61,3 +62,23 @@ impl Params {
         self.vignette = VIGNETTE_RANGE.clamp(self.vignette);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "style",
+        label: "Style",
+        options: &[
+            ("sepia_print", "Sepia Print"),
+            ("silver_print", "Silver Print"),
+            ("salt_print", "Salt Print"),
+            ("early_color", "Early Color"),
+            ("faded_color", "Faded Color"),
+            ("yellowed_color", "Yellowed Color"),
+        ],
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("fade", "Fade", FADE_RANGE),
+    slider("grain", "Grain", GRAIN_RANGE),
+    slider("vignette", "Vignette", VIGNETTE_RANGE),
+];

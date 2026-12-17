@@ -1,5 +1,6 @@
 //! Sunlight · `sunlight` (BUILD_PLAN §6.57).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -45,3 +46,12 @@ impl Params {
         self.saturation = SATURATION_RANGE.clamp(self.saturation);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    slider("light_strength", "Light Strength", LIGHT_STRENGTH_RANGE),
+    slider("temperature", "Temperature", TEMPERATURE_RANGE),
+    slider("brightness", "Brightness", BRIGHTNESS_RANGE),
+    slider("contrast", "Contrast", CONTRAST_RANGE),
+    slider("saturation", "Saturation", SATURATION_RANGE),
+];

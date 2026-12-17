@@ -1,5 +1,6 @@
 //! Light Balance · `light_balance` (BUILD_PLAN §6.13).
 
+use super::controls::{slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -43,3 +44,15 @@ impl Params {
         self.contrast = SIGNED_RANGE.clamp(self.contrast);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    Control::Choice {
+        key: "direction",
+        label: "Direction",
+        options: &[("cool", "Cool"), ("warm", "Warm")],
+    },
+    slider("strength", "Strength", STRENGTH_RANGE),
+    slider("brightness", "Brightness", SIGNED_RANGE),
+    slider("contrast", "Contrast", SIGNED_RANGE),
+];

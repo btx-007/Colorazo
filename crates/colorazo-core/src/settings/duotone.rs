@@ -1,5 +1,6 @@
 //! Duotone · `duotone` (BUILD_PLAN §6.18).
 
+use super::controls::{hue, slider, Control};
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -45,3 +46,16 @@ impl Params {
         self.contrast = CONTRAST_RANGE.clamp(self.contrast);
     }
 }
+
+/// What the GUI shows, top to bottom (`settings::controls`).
+pub const CONTROLS: &[Control] = &[
+    hue("hue", "Hue", HUE_RANGE),
+    slider(
+        "color_saturation",
+        "Color Saturation",
+        COLOR_SATURATION_RANGE,
+    ),
+    slider("blur", "Blur", BLUR_RANGE),
+    slider("original_color", "Original Color", ORIGINAL_COLOR_RANGE),
+    slider("contrast", "Contrast", CONTRAST_RANGE),
+];

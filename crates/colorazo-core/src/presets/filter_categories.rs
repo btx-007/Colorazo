@@ -84,6 +84,7 @@ pub fn categories_of(kind: FilterKind) -> &'static [FilterCategory] {
         "solarize" | "infrared" | "cross_process" | "bleach_bypass" => &[Creative, Film],
         "film_faded" | "film_modern" | "film_toy" | "film_early" | "film_grain"
         | "grain_profiles" | "old_photo" | "instant_transfer" | "halation" => &[Film],
+        "dodge_burn" => &[Contrast, Detail, Tone],
         "borders" => &[Film, Creative],
         "night" | "muted_morning" | "pastel" => &[Creative, Light],
         "sunlight" | "center_light" | "reflector" | "fog" | "grad_fog" | "grad_nd" => &[Light],

@@ -239,6 +239,17 @@ Still open:
   The first try failed with a token mismatch because the installed Silverazo was still 0.2.2 (before the
   shared link folder); Silverazo 0.3.0 fixed it.
 
+## After phase 10: Dodge & Burn (2026-12-18)
+
+- Filter 64 **Dodge & Burn** (`dodge_burn`), the user's idea: small areas darker than their surroundings get
+  darker (Burn), brighter ones brighter (Dodge). Sliders Burn, Dodge, Size, Threshold; 7 looks (Standard, Subtle,
+  Strong, Burn Only, Dodge Only, Fine Detail, Large Areas); categories Contrast, Detail, Tone. Runs on Oklab `L`,
+  hue and chroma kept.
+- The maths is shared with Silverazo (`azo-core/src/filters/dodge_burn.rs`, made in the Silverazo repository);
+  Silverazo has it as a section of its own. Tuning notes in Silverazo's `docs/tuning.md`.
+- Samples: `samples/dodge_burn/` (`db_standard`, `db_strong`, `db_fine`, `db_large`, and `crop_compare.jpg`:
+  original, Standard and Strong at 1:1).
+
 ## Ideas for after phase 10
 
 - **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their

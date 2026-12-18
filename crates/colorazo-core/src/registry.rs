@@ -232,6 +232,8 @@ registry! {
     FilmEarly => film_early,
     OldPhoto => old_photo,
     InstantTransfer => instant_transfer,
+    // After phase 10: shared with Silverazo.
+    DodgeBurn => dodge_burn,
 }
 
 #[cfg(test)]

@@ -23,6 +23,7 @@ pub mod cross_process;
 pub mod curves;
 pub mod deep_contrast;
 pub mod detail_boost;
+pub mod dodge_burn;
 pub mod duotone;
 pub mod film_early;
 pub mod film_faded;

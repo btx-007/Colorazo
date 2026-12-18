@@ -2,7 +2,7 @@
 //! (with look thumbnails, default-look bookmark, favourites) · Last Edits · History. Also the small dialogs the
 //! panel opens (rename, delete, create category) and the Save Preset dialog.
 //!
-//! Adapted from Silverazo's left panel; the Filters section is Colorazo's own (63 filters with looks).
+//! Adapted from Silverazo's left panel; the Filters section is Colorazo's own (64 filters with looks).
 //! The panel edits the [`Library`] and [`Prefs`] directly and reports everything that needs the app
 //! (applying settings, file dialogs, history) through [`LeftOut`].
 

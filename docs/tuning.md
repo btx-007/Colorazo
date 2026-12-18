@@ -181,6 +181,11 @@ is being dragged.
   full image. Colorazo's working space is already sRGB-encoded, so no conversion from linear light is needed.
 - **Screenshot mode** gained `COLORAZO_LOCAL=x,y,size,op;…`: control points on the selected filter.
 
+## Dodge & Burn (filter 64)
+
+Shared maths; its constants are recorded in Silverazo's `docs/tuning.md` ("Dodge & Burn"). Colorazo runs it on
+Oklab `L` (`filters::on_l`). For the plug-in's blur cap it counts as one blur reaching 2.5 σ (`reach_pct`).
+
 ## Phase 9 (WASM filter plug-in)
 
 - **Lite pipeline** (`colorazo-core/src/lite.rs`). It is shared by the plug-in and `colorazo-cli apply --lite`.

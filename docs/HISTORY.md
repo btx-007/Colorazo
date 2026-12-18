@@ -232,10 +232,12 @@ Still open:
   (with the Silverazo checkout next to the repository, as in CI); a `v*` tag publishes a GitHub Release when
   Windows and Linux succeed, with or without the macOS package. SignPath signing runs only once the repository
   variable `SIGNPATH_ORGANIZATION_ID` is set.
-- WiX is not installed on the development PC, so the first MSI is built by the workflow.
-- Still to do on the user's PC (acceptance): install next to Silverazo, start "PhotoCraft (Colorazo linked)"
-  (one PhotoCraft, both apps in the tray), round trip with Ctrl+Alt+C and Ctrl+Alt+A, then uninstall one app
-  and check that the other still works.
+- WiX is not installed on the development PC, so the first MSI is built by the workflow (artifact of the
+  "Package" run for commit 0616001; the macOS job got no GitHub machine that time).
+- **Acceptance passed on the user's PC (2026-12-18):** installed next to Silverazo, one linked PhotoCraft with
+  both apps, round trips with Ctrl+Alt+C and Ctrl+Alt+A, and uninstalling one app left the other working.
+  The first try failed with a token mismatch because the installed Silverazo was still 0.2.2 (before the
+  shared link folder); Silverazo 0.3.0 fixed it.
 
 ## Ideas for after phase 10
 

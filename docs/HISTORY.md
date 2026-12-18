@@ -155,6 +155,41 @@ Still open:
 - Not yet tried: the AI masks on a real photo inside Colorazo (the models were not available in the test
   environment; the code is the one Silverazo uses, with unit tests).
 
+## Phase 8: files, standalone, PhotoCraft link (2026-12-18)
+
+- Files (`colorazo-app/src/tasks.rs`, adapted from Silverazo):
+  - File menu: Open (Ctrl+O, several at once), Open recent, Save (Ctrl+S), Save as (Ctrl+Shift+S), Save all and
+    Export as JPEG / TIFF 8-bit / TIFF 16-bit (Quick Export, `<name>_CLZ`, numbered when the name is taken).
+  - Dropped files open too.
+  - Several images can be open at once. A strip at the bottom of the view switches between them, and each image
+    keeps its own filters and history.
+  - Colour profile and EXIF are kept.
+- **Save and edit later**: the TIFF also stores the original and the settings, in tag 65001. Reopening it asks
+  "Continue editing?". A Silverazo edit (tag 65000) opens as its result.
+  - The original now comes back with its exact code values: a new `azo_io::read_edit_later_with` (Silverazo
+    commit 7b4d225).
+  - Acceptance test `edit_later_save_reopens_with_original_and_settings`.
+- Standalone:
+  - `colorazo image.jpg` opens the image.
+  - Only one Colorazo runs: a second start hands its files to the running one (port 47876).
+- PhotoCraft:
+  - PhotoCraft menu: start PhotoCraft linked, get the image (also **Ctrl+Alt+C** from anywhere), and paste from
+    the clipboard.
+  - Apply adds the result as a new layer named "Colorazo". If PhotoCraft cannot place it, the result goes on the
+    clipboard.
+  - Cancel closes the image and leaves PhotoCraft unchanged.
+- **Keep running in the notification area** (File menu): closing hides the window, and the tray icon (a colour
+  wheel) shows the window, gets the image, or quits.
+- `colorazo-launch` (the "PhotoCraft (Colorazo linked)" shortcut) uses the shared launcher.
+  - When it starts PhotoCraft, it also starts every other installed azo app in the background
+    (`--linked --tray`).
+  - Both apps share one link folder and lock (Silverazo commit 4fe2fd1).
+- Two-client probe: `cargo run --release -p azo-link --example two_clients` in the Silverazo repository.
+- Screenshot `samples/phase8/app_two_images.jpg`: two open images in the strip and the new bottom bar.
+- Still to check on the user's PC:
+  - the two-client probe (its results go into `Silverazo/docs/photocraft-api-findings.md`);
+  - Ctrl+Alt+A and Ctrl+Alt+C with both apps in the tray and one linked PhotoCraft.
+
 ## Ideas for after phase 10
 
 - **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their

@@ -4,6 +4,7 @@ members = [
     "crates/colorazo-core",
     "crates/colorazo-cli",
     "crates/colorazo-app",
+    "crates/colorazo-launch",
 ]
 
 [workspace.package]
@@ -19,6 +20,7 @@ azo-core = { path = "../Silverazo/crates/azo-core", default-features = false }
 azo-io = { path = "../Silverazo/crates/azo-io" }
 azo-ui = { path = "../Silverazo/crates/azo-ui" }
 azo-ai = { path = "../Silverazo/crates/azo-ai" }
+azo-link = { path = "../Silverazo/crates/azo-link" }
 colorazo-core = { path = "crates/colorazo-core" }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }

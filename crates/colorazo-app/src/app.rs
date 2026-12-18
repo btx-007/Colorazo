@@ -1,8 +1,10 @@
 //! The Colorazo window (BUILD_PLAN §9): menu bar, toolbar, image view with compare modes, right panel
 //! (histogram and the Filters stack), bottom bar. Pixel work runs in the render worker (`render.rs`).
 //!
-//! Left panel (presets, filters list, Last Edits, history) since phase 6; local adjustments are phase 7,
-//! saving and the PhotoCraft link phase 8.
+//! Left panel (presets, filters list, Last Edits, history) since phase 6, local adjustments since phase 7.
+//! Phase 8: several open images (a strip at the bottom of the view), Save / Save As / Save All, Quick
+//! Export, "Save and edit later", the PhotoCraft link (fetch with Ctrl+Alt+C, Apply sends the result back
+//! as a layer), the clipboard, and the notification-area icon. Slow work runs in `tasks.rs`.
 
 use crate::custom::hsl_channel_of;
 use crate::i18n::{tr, trf};
@@ -14,6 +16,7 @@ use crate::local::{self, ImageGeo};
 use crate::panel::{self, PanelOut, PanelState, Tool};
 use crate::prefs::Prefs;
 use crate::render::{self, Display, Done, Histogram, Job, Source};
+use crate::tasks::{self, LoadedImage, Msg, Origin};
 use crate::tools::{self, Geo};
 use azo_ui::history::History;
 use azo_ui::view::{self, CompareMode, Layers, View, ZoomPref};
@@ -33,16 +36,18 @@ const IDLE: Duration = Duration::from_millis(250);
 /// Largest region rendered at 1:1 for the detail view (pixels).
 const MAX_TILE_PIXELS: u64 = 16_000_000;
 
-/// A loaded image, or why it failed.
-enum Loaded {
-    Ok { name: String, image: Arc<ImageE> },
-    Err(String),
-}
-
 /// The image being edited.
 struct Doc {
     name: String,
     src: Arc<Source>,
+    /// Where the image came from (a file, PhotoCraft, the clipboard).
+    origin: Origin,
+    /// 8 or 16: the depth Save writes.
+    bit_depth: u8,
+    /// ICC profile and EXIF of the opened file, written into saved files.
+    meta: Arc<azo_io::Metadata>,
+    /// Where Save writes without asking, once the image was saved somewhere else.
+    save_path: Option<PathBuf>,
     original_tex: TextureHandle,
     after_tex: Option<TextureHandle>,
     histogram: Option<Histogram>,
@@ -52,12 +57,24 @@ struct Doc {
     small_lin: Arc<azo_core::image::ImageF32>,
 }
 
+/// An open image that is not the active one (in the strip at the bottom of the view).
+struct Parked {
+    doc: Doc,
+    settings: Settings,
+    history: History<Settings>,
+    local: crate::local::LocalUi,
+    edit_later: bool,
+}
+
 /// Screenshot mode for documentation and checks (`COLORAZO_SCREENSHOT=out.png`, optional
 /// `COLORAZO_PRESET=014` (or a recipe) and `COLORAZO_SELECT=1`, the 0-based section whose on-image tools to show): opens the
 /// image given on the command line, applies the preset, waits for the full preview, saves a screenshot of
-/// the window and quits.
+/// the window and quits. Several images on the command line all open (the strip shows them); the
+/// screenshot waits until every one has arrived.
 struct Demo {
     shot: PathBuf,
+    /// Images given on the command line.
+    files: usize,
     preset: Option<String>,
     select: Option<usize>,
     /// 0 waiting for the image, 1 waiting for the preview, 2 screenshot asked for.
@@ -66,10 +83,11 @@ struct Demo {
 }
 
 impl Demo {
-    fn from_env() -> Option<Self> {
+    fn from_env(files: usize) -> Option<Self> {
         let shot = std::env::var_os("COLORAZO_SCREENSHOT")?;
         Some(Self {
             shot: PathBuf::from(shot),
+            files,
             preset: std::env::var("COLORAZO_PRESET").ok(),
             select: std::env::var("COLORAZO_SELECT")
                 .ok()
@@ -106,9 +124,26 @@ pub struct ColorazoApp {
     view_changed_at: Instant,
     job_tx: Sender<Job>,
     done_rx: Receiver<Done>,
-    load_tx: Sender<Loaded>,
-    load_rx: Receiver<Loaded>,
-    loading: bool,
+    msg_tx: Sender<Msg>,
+    msg_rx: Receiver<Msg>,
+    /// A task is running (opening, saving, PhotoCraft): its label.
+    busy: Option<String>,
+    /// The other open images in strip order, without the active one, which sits at `active_slot`.
+    others: Vec<Parked>,
+    active_slot: usize,
+    /// "Save and edit later" is ticked for the active image.
+    edit_later: bool,
+    /// An edit-later TIFF was opened; asking whether to continue editing it.
+    later_prompt: Option<Box<LoadedImage>>,
+    /// Started by `colorazo-launch`: PhotoCraft is linked.
+    linked: bool,
+    /// Notification-area icon, while "keep running in the notification area" is on.
+    tray: Option<crate::tray::Tray>,
+    /// Quit was chosen in the tray menu: let the window close for real.
+    quitting: bool,
+    /// Started with `--tray` by a launcher: go to the background after the first frame.
+    start_in_background: bool,
+    _hotkey: Option<global_hotkey::GlobalHotKeyManager>,
     toasts: Vec<Toast>,
     demo: Option<Demo>,
     left: LeftState,
@@ -124,11 +159,31 @@ pub struct ColorazoApp {
 }
 
 impl ColorazoApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, files: Vec<PathBuf>) -> Self {
+    pub fn new(
+        cc: &eframe::CreationContext<'_>,
+        linked: bool,
+        background: bool,
+        files: Vec<PathBuf>,
+        (msg_tx, msg_rx): (Sender<Msg>, Receiver<Msg>),
+    ) -> Self {
         let ctx = cc.egui_ctx.clone();
         let wake = ctx.clone();
         let (job_tx, done_rx) = render::spawn(move || wake.request_repaint());
-        let (load_tx, load_rx) = crossbeam_channel::unbounded();
+        let mut toasts = Vec::new();
+        let hotkey = {
+            let c = ctx.clone();
+            match tasks::register_hotkey(msg_tx.clone(), move || c.request_repaint()) {
+                Ok(m) => Some(m),
+                Err(e) => {
+                    toasts.push(Toast {
+                        text: trf("toast.hotkey_unavailable", &[&format!("{e:#}")]),
+                        error: true,
+                        until: Instant::now() + Duration::from_secs(6),
+                    });
+                    None
+                }
+            }
+        };
         let settings = Settings::default();
         let ai = {
             let c = ctx.clone();
@@ -152,11 +207,20 @@ impl ColorazoApp {
             view_changed_at: Instant::now(),
             job_tx,
             done_rx,
-            load_tx,
-            load_rx,
-            loading: false,
-            toasts: Vec::new(),
-            demo: Demo::from_env(),
+            msg_tx,
+            msg_rx,
+            busy: None,
+            others: Vec::new(),
+            active_slot: 0,
+            edit_later: false,
+            later_prompt: None,
+            linked,
+            tray: None,
+            quitting: false,
+            start_in_background: background,
+            _hotkey: hotkey,
+            toasts,
+            demo: Demo::from_env(files.len()),
             left: LeftState::default(),
             library: Library::load(),
             prefs: Prefs::load(),
@@ -166,9 +230,18 @@ impl ColorazoApp {
             ai,
             ctx,
         };
-        if let Some(f) = files.into_iter().next() {
-            app.open_path(f);
+        {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            if let Ok(h) = cc.window_handle() {
+                if let RawWindowHandle::Win32(w) = h.as_raw() {
+                    crate::tray::set_window(w.hwnd.get());
+                }
+            }
         }
+        if app.demo.is_none() {
+            app.sync_tray();
+        }
+        app.open_paths(files);
         app
     }
 
@@ -182,59 +255,80 @@ impl ColorazoApp {
 
     // ------------------------------------------------------------ images
 
-    fn open_path(&mut self, path: PathBuf) {
-        let tx = self.load_tx.clone();
-        let wake = self.ctx.clone();
-        self.loading = true;
-        std::thread::spawn(move || {
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let msg = match azo_io::load_with(&path, azo_io::Transfer::Encoded) {
-                Ok(l) => Loaded::Ok {
-                    name,
-                    image: Arc::new(l.image),
-                },
-                Err(e) => Loaded::Err(format!("{name}: {e:#}")),
-            };
-            let _ = tx.send(msg);
-            wake.request_repaint();
-        });
+    /// Runs `f` on a new thread; its [`Msg`] arrives in `handle_messages`.
+    fn run_task<F>(&mut self, label: &str, f: F)
+    where
+        F: FnOnce() -> anyhow::Result<Msg> + Send + 'static,
+    {
+        self.busy = Some(label.to_string());
+        let c = self.ctx.clone();
+        tasks::spawn(&self.msg_tx, move || c.request_repaint(), f);
+    }
+
+    /// Opens files next to the images already open (the strip); nothing open is replaced.
+    fn open_paths(&mut self, paths: Vec<PathBuf>) {
+        for p in paths {
+            self.run_task(tr("busy.opening"), move || tasks::open_file(p, true));
+        }
     }
 
     fn open_dialog(&mut self) {
         if let Some(p) = rfd::FileDialog::new()
-            .add_filter(
-                tr("dialog.images"),
-                &["jpg", "jpeg", "png", "tif", "tiff", "webp", "bmp"],
-            )
-            .pick_file()
+            .add_filter(tr("dialog.images"), &["jpg", "jpeg", "png", "tif", "tiff"])
+            .pick_files()
         {
-            self.open_path(p);
+            self.open_paths(p);
         }
     }
 
-    fn set_image(&mut self, name: String, image: Arc<ImageE>) {
-        // Until saving arrives (phase 8), Last Edits remembers the stack of each image that is replaced.
-        self.record_last_edit();
-        let src = Arc::new(Source::new(self.next_image_id, image));
+    /// Makes `img` the active image. Its settings are `restored` (an edit-later file) or else the
+    /// current stack without local adjustments (they belong to the other picture). With `img.add` the
+    /// image that was active stays open in the strip, with its own settings and history.
+    fn set_image(&mut self, img: LoadedImage, restored: Option<Settings>) {
+        if img.add {
+            if let Some(cur) = self.park_active() {
+                self.others.insert(self.active_slot, cur);
+                self.active_slot = self.others.len();
+            }
+        }
+        match restored {
+            Some(s) => {
+                self.settings = s;
+                self.settings.clamp();
+            }
+            None => {
+                for f in &mut self.settings.stack {
+                    f.locals.clear();
+                }
+            }
+        }
+        self.edit_later = false;
+        let src = Arc::new(Source::new(self.next_image_id, img.full.clone()));
         self.thumbs.reset(src.image_id);
         self.next_image_id += 1;
-        let p = &src.proxy;
+        if let Origin::File(path) = &img.origin {
+            if self.demo.is_none() {
+                self.prefs.add_recent_file(path.clone());
+                self.save_prefs();
+            }
+        }
         let original_tex = self.ctx.load_texture(
             "original",
-            Display::of(p).color_image(),
+            Display::of(&src.proxy).color_image(),
             TextureOptions::LINEAR,
         );
         self.view.reset_for(src.full.w, src.full.h);
-        self.toast(trf("toast.opened", &[&name]), false);
+        self.toast(trf("toast.opened", &[&img.name]), false);
         let small_lin = Arc::new(colorazo_core::space::to_linear(&src.small));
         self.panel.local.reset();
         self.doc = Some(Doc {
             small_lin,
-            name,
+            name: img.name,
             src,
+            origin: img.origin,
+            bit_depth: img.bit_depth,
+            meta: img.meta,
+            save_path: None,
             original_tex,
             after_tex: None,
             histogram: None,
@@ -243,6 +337,451 @@ impl ColorazoApp {
         self.tile_requested = None;
         self.history = History::new(tr("history.open"), self.settings.clone());
         self.request_preview(false);
+    }
+
+    /// Takes the active image out of the editor (to park it in `others`).
+    fn park_active(&mut self) -> Option<Parked> {
+        let doc = self.doc.take()?;
+        let fresh = History::new(tr("history.open"), self.settings.clone());
+        Some(Parked {
+            doc,
+            settings: self.settings.clone(),
+            history: std::mem::replace(&mut self.history, fresh),
+            local: std::mem::take(&mut self.panel.local),
+            edit_later: std::mem::replace(&mut self.edit_later, false),
+        })
+    }
+
+    /// Makes a parked image the active one.
+    fn activate(&mut self, p: Parked) {
+        let mut doc = p.doc;
+        doc.tile = None;
+        self.thumbs.reset(doc.src.image_id);
+        self.view.reset_for(doc.src.full.w, doc.src.full.h);
+        self.doc = Some(doc);
+        self.settings = p.settings;
+        self.history = p.history;
+        self.panel.local = p.local;
+        self.panel.tool = None;
+        self.edit_later = p.edit_later;
+        self.hover = None;
+        self.tile_requested = None;
+        self.request_preview(false);
+    }
+
+    /// Shows the image at strip position `i`.
+    fn switch_to(&mut self, i: usize) {
+        if i == self.active_slot || i > self.others.len() {
+            return;
+        }
+        let Some(cur) = self.park_active() else {
+            return;
+        };
+        self.others.insert(self.active_slot, cur);
+        let p = self.others.remove(i);
+        self.active_slot = i;
+        self.activate(p);
+    }
+
+    /// Every open image in strip order: (image, is it the active one).
+    fn open_images(&self) -> Vec<(&Doc, bool)> {
+        let mut v: Vec<(&Doc, bool)> = self.others.iter().map(|p| (&p.doc, false)).collect();
+        if let Some(d) = &self.doc {
+            v.insert(self.active_slot.min(v.len()), (d, true));
+        }
+        v
+    }
+
+    /// Closes the images with these ids (after Save / Save All).
+    fn close_ids(&mut self, ids: &[u64]) {
+        let mut i = 0;
+        while i < self.others.len() {
+            if ids.contains(&self.others[i].doc.src.image_id) {
+                self.others.remove(i);
+                if i < self.active_slot {
+                    self.active_slot -= 1;
+                }
+            } else {
+                i += 1;
+            }
+        }
+        self.active_slot = self.active_slot.min(self.others.len());
+        if self
+            .doc
+            .as_ref()
+            .is_some_and(|d| ids.contains(&d.src.image_id))
+        {
+            self.close_doc();
+        }
+    }
+
+    /// Closes the active image; the next open image (if any) becomes active.
+    fn close_doc(&mut self) {
+        self.doc = None;
+        self.panel.local.reset();
+        self.panel.tool = None;
+        if !self.others.is_empty() {
+            let i = self.active_slot.min(self.others.len() - 1);
+            let p = self.others.remove(i);
+            self.active_slot = i;
+            self.activate(p);
+            return;
+        }
+        self.active_slot = 0;
+        self.edit_later = false;
+        self.thumbs.reset(0);
+    }
+
+    fn fetch(&mut self) {
+        self.run_task(tr("busy.fetching"), tasks::fetch_from_photocraft);
+    }
+
+    /// A file name without folder and extension, for Save As and Quick Export.
+    fn stem(doc: &Doc) -> String {
+        let n = match &doc.origin {
+            Origin::File(p) => p
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            _ => doc.name.clone(),
+        };
+        n.replace(['/', '\\', ':', '(', ')'], "").trim().to_string()
+    }
+
+    /// Where Save writes without asking: the file the image came from (or was last saved to).
+    fn file_path(doc: &Doc) -> Option<PathBuf> {
+        doc.save_path.clone().or_else(|| match &doc.origin {
+            Origin::File(p) => Some(p.clone()),
+            _ => None,
+        })
+    }
+
+    fn is_tiff(p: &Path) -> bool {
+        azo_io::Format::from_path(p).ok() == Some(azo_io::Format::Tiff)
+    }
+
+    fn save_job(doc: &Doc, settings: &Settings, path: PathBuf, edit_later: bool) -> tasks::SaveJob {
+        tasks::SaveJob {
+            id: doc.src.image_id,
+            full: doc.src.full.clone(),
+            settings: settings.clone(),
+            edit_later: edit_later && Self::is_tiff(&path),
+            path,
+            bit_depth: doc.bit_depth.max(8),
+            meta: doc.meta.clone(),
+        }
+    }
+
+    /// Save (BUILD_PLAN §10): overwrites the file in its own format, then closes the image. Save As, an
+    /// image without a file, or "Save and edit later" on a JPEG/PNG asks for a name first.
+    fn save(&mut self, save_as: bool) {
+        let Some(doc) = &self.doc else { return };
+        let later = self.edit_later;
+        let path = match Self::file_path(doc) {
+            Some(p) if !save_as && (!later || Self::is_tiff(&p)) => Some(p),
+            _ => {
+                let mut d = rfd::FileDialog::new();
+                d = if later {
+                    // Only TIFF can keep the original and the settings.
+                    d.add_filter("TIFF", &["tif"])
+                        .set_file_name(format!("{}.tif", Self::stem(doc)))
+                } else {
+                    d.add_filter("TIFF", &["tif"])
+                        .add_filter("JPEG", &["jpg"])
+                        .add_filter("PNG", &["png"])
+                        .set_file_name(format!("{}_CLZ.tif", Self::stem(doc)))
+                };
+                if let Origin::File(src) = &doc.origin {
+                    if let Some(dir) = src.parent() {
+                        d = d.set_directory(dir);
+                    }
+                }
+                d.save_file()
+            }
+        };
+        let Some(path) = path else { return };
+        let doc = self.doc.as_mut().expect("checked above");
+        doc.save_path = Some(path.clone());
+        let job = Self::save_job(doc, &self.settings, path, later);
+        self.run_task(tr("busy.saving"), move || tasks::save_files(vec![job]));
+        self.record_last_edit();
+    }
+
+    /// Where Save All writes an image without asking. "Save and edit later" on a JPEG/PNG writes a TIFF
+    /// next to it (numbered if that name is taken). `None` for images without a file (clipboard).
+    fn save_all_path(doc: &Doc, later: bool) -> Option<PathBuf> {
+        let p = Self::file_path(doc)?;
+        if !later || Self::is_tiff(&p) {
+            return Some(p);
+        }
+        let tif = p.with_extension("tif");
+        if !tif.exists() {
+            return Some(tif);
+        }
+        let stem = p.file_stem()?.to_string_lossy().into_owned();
+        Some(tasks::quick_export_path(p.parent()?, &stem, "tif"))
+    }
+
+    /// Save All: every open image that came from a file is saved in place and closed.
+    fn save_all(&mut self) {
+        let Some(doc) = &self.doc else { return };
+        let mut jobs = Vec::new();
+        let mut skipped = 0;
+        let all = std::iter::once((doc, &self.settings, self.edit_later)).chain(
+            self.others
+                .iter()
+                .map(|p| (&p.doc, &p.settings, p.edit_later)),
+        );
+        for (doc, s, later) in all {
+            match Self::save_all_path(doc, later) {
+                Some(path) => jobs.push(Self::save_job(doc, s, path, later)),
+                None => skipped += 1,
+            }
+        }
+        if skipped > 0 {
+            self.toast(trf("toast.save_all_skipped", &[&skipped]), false);
+        }
+        if jobs.is_empty() {
+            return;
+        }
+        self.run_task(tr("busy.saving"), move || tasks::save_files(jobs));
+        self.record_last_edit();
+    }
+
+    /// Quick Export (File › Export As): writes `<name>_CLZ` without a dialog; the image stays open.
+    fn quick_export(&mut self, format: crate::prefs::ExportFormat) {
+        let Some(doc) = &self.doc else { return };
+        let dir = self
+            .prefs
+            .export_folder
+            .clone()
+            .or_else(|| match &doc.origin {
+                Origin::File(p) => p.parent().map(|d| d.to_path_buf()),
+                _ => None,
+            })
+            .or_else(|| {
+                directories::UserDirs::new().and_then(|u| u.picture_dir().map(|p| p.to_path_buf()))
+            })
+            .unwrap_or_else(std::env::temp_dir);
+        let path = tasks::quick_export_path(&dir, &Self::stem(doc), format.ext());
+        let (full, s, meta, jq) = (
+            doc.src.full.clone(),
+            self.settings.clone(),
+            doc.meta.clone(),
+            self.prefs.jpeg_quality,
+        );
+        self.run_task(tr("busy.exporting"), move || {
+            tasks::quick_export(full, s, path, format, jq, meta)
+        });
+        self.record_last_edit();
+    }
+
+    /// The bottom bar's main button: Apply (PhotoCraft, clipboard) or Save / Save All (files).
+    fn finish(&mut self) {
+        let Some(doc) = &self.doc else { return };
+        let (full, s) = (doc.src.full.clone(), self.settings.clone());
+        match doc.origin.clone() {
+            Origin::PhotoCraft(from) => {
+                self.run_task(tr("busy.sending"), move || {
+                    tasks::apply_to_photocraft(full, s, from)
+                });
+                self.record_last_edit();
+            }
+            Origin::Clipboard => {
+                self.run_task(tr("busy.copying"), move || {
+                    tasks::apply_to_clipboard(full, s)
+                });
+                self.record_last_edit();
+            }
+            Origin::File(_) if !self.others.is_empty() => self.save_all(),
+            Origin::File(_) => self.save(false),
+        }
+    }
+
+    /// Cancel: closes the image without saving; in linked mode PhotoCraft keeps its image unchanged.
+    fn cancel(&mut self) {
+        self.close_doc();
+        self.toast(tr("toast.closed"), false);
+        if self.linked {
+            self.send_to_background();
+        }
+    }
+
+    /// Answer to "Continue editing?" for an edit-later TIFF.
+    fn finish_later_prompt(&mut self, continue_editing: bool) {
+        let Some(mut img) = self.later_prompt.take() else {
+            return;
+        };
+        let Some((mut orig, settings)) = img.later.take() else {
+            return;
+        };
+        if !continue_editing {
+            self.set_image(*img, None);
+            return;
+        }
+        let path = match &img.origin {
+            Origin::File(p) => Some(p.clone()),
+            _ => None,
+        };
+        orig.add = img.add;
+        // The restored settings become the first History step of this image.
+        self.set_image(*orig, Some(*settings));
+        self.edit_later = true;
+        if let Some(doc) = &mut self.doc {
+            doc.save_path = path;
+        }
+    }
+
+    /// Adds or removes the tray icon to match the preference.
+    fn sync_tray(&mut self) {
+        match (self.prefs.keep_in_tray, self.tray.is_some()) {
+            (true, false) => {
+                let c = self.ctx.clone();
+                match crate::tray::create(self.msg_tx.clone(), move || c.request_repaint()) {
+                    Ok(t) => self.tray = Some(t),
+                    Err(e) => self.toast(trf("toast.tray_failed", &[&format!("{e:#}")]), true),
+                }
+            }
+            (false, true) => self.tray = None,
+            _ => {}
+        }
+    }
+
+    /// After Apply/Cancel in linked mode: back to the tray if it is on, else minimise.
+    fn send_to_background(&mut self) {
+        if self.tray.is_some() {
+            crate::tray::hide();
+        } else {
+            self.ctx
+                .send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
+    }
+
+    fn bring_to_front(&self) {
+        self.ctx
+            .send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        self.ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    }
+
+    /// Messages from the background tasks.
+    fn handle_tasks(&mut self) {
+        while let Ok(m) = self.msg_rx.try_recv() {
+            self.busy = None;
+            match m {
+                Msg::Loaded(img) if img.later.is_some() => self.later_prompt = Some(img),
+                Msg::Loaded(img) => {
+                    let from_pc = matches!(img.origin, Origin::PhotoCraft(_));
+                    self.set_image(*img, None);
+                    if from_pc {
+                        self.bring_to_front();
+                    }
+                }
+                Msg::Info(t) => self.toast(t, false),
+                Msg::Error(t) => self.toast(t, true),
+                Msg::Exported(name) => self.toast(trf("toast.exported", &[&name]), false),
+                Msg::Applied(t) => {
+                    self.close_doc();
+                    self.toast(t, false);
+                    self.send_to_background();
+                }
+                Msg::Quit => {
+                    self.quitting = true;
+                    self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                Msg::FetchRequested => self.fetch(),
+                Msg::Show => self.bring_to_front(),
+                Msg::Saved { ids, text, error } => {
+                    if !text.is_empty() {
+                        self.toast(text, error);
+                    }
+                    self.close_ids(&ids);
+                }
+                Msg::OpenFiles(files) => self.open_paths(files),
+            }
+        }
+    }
+
+    /// "Continue editing?" for an edit-later TIFF.
+    fn later_window(&mut self, ctx: &egui::Context) {
+        let Some(img) = &self.later_prompt else {
+            return;
+        };
+        let mut answer = None;
+        // Enter = continue editing; Esc = open just the result (the dialog has no cancel).
+        let (enter, esc) = azo_ui::widgets::dialog_keys(ctx);
+        egui::Window::new(tr("later.title"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .show(ctx, |ui| {
+                ui.label(trf("later.text", &[&img.name]));
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if azo_ui::widgets::default_button(ui, tr("later.continue"), enter) {
+                        answer = Some(true);
+                    }
+                    if azo_ui::widgets::cancel_button(ui, tr("later.open_result"), esc) {
+                        answer = Some(false);
+                    }
+                });
+            });
+        if let Some(a) = answer {
+            self.finish_later_prompt(a);
+        }
+    }
+
+    /// Thumbnails of the open images at the bottom of the view; a click shows that image.
+    fn image_strip(&self, ui: &mut egui::Ui, rect: egui::Rect) -> Option<usize> {
+        const H: f32 = 56.0;
+        let images = self.open_images();
+        let mut picked = None;
+        let w = (images.len() as f32 * (H * 1.5 + 8.0) + 16.0).min(rect.width() - 40.0);
+        let strip = egui::Rect::from_center_size(
+            egui::pos2(rect.center().x, rect.bottom() - 46.0 - H / 2.0),
+            egui::vec2(w, H + 16.0),
+        );
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(strip)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        egui::Frame::new()
+            .fill(Color32::from_rgba_unmultiplied(20, 20, 20, 215))
+            .corner_radius(6.0)
+            .inner_margin(6.0)
+            .show(&mut child, |ui| {
+                egui::ScrollArea::horizontal()
+                    .id_salt("image_strip")
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            for (i, (doc, active)) in images.iter().enumerate() {
+                                let tex = doc.after_tex.as_ref().unwrap_or(&doc.original_tex);
+                                let [tw, th] = tex.resolution();
+                                let k = (H / th.max(1) as f32).min(H * 1.5 / tw.max(1) as f32);
+                                let size = egui::vec2(tw as f32 * k, th as f32 * k);
+                                let r = ui
+                                    .add(
+                                        egui::Image::new(tex)
+                                            .fit_to_exact_size(size)
+                                            .sense(egui::Sense::click()),
+                                    )
+                                    .on_hover_text(&doc.name);
+                                if *active {
+                                    ui.painter().rect_stroke(
+                                        r.rect.expand(1.5),
+                                        2.0,
+                                        egui::Stroke::new(2.0, panel::YELLOW),
+                                        egui::StrokeKind::Outside,
+                                    );
+                                }
+                                if r.clicked() {
+                                    picked = Some(i);
+                                }
+                            }
+                        });
+                    });
+            });
+        picked
     }
 
     // ------------------------------------------------------------ previews
@@ -484,13 +1023,7 @@ impl ColorazoApp {
     }
 
     fn handle_messages(&mut self) {
-        while let Ok(m) = self.load_rx.try_recv() {
-            self.loading = false;
-            match m {
-                Loaded::Ok { name, image } => self.set_image(name, image),
-                Loaded::Err(e) => self.toast(trf("toast.open_failed", &[&e]), true),
-            }
-        }
+        self.handle_tasks();
         while let Ok(d) = self.done_rx.try_recv() {
             match d {
                 Done::Preview {
@@ -614,9 +1147,22 @@ impl ColorazoApp {
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
         let typing = ctx.text_edit_focused();
+        let (save_as, save) = ctx.input_mut(|i| {
+            (
+                i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::S),
+                i.consume_key(Modifiers::COMMAND, Key::S),
+            )
+        });
+        if !self.linked && self.busy.is_none() {
+            if save_as {
+                self.save(true);
+            } else if save {
+                self.save(false);
+            }
+        }
         let (open, undo, redo, esc) = ctx.input_mut(|i| {
             (
-                i.consume_key(Modifiers::COMMAND, Key::O),
+                !self.linked && i.consume_key(Modifiers::COMMAND, Key::O),
                 !typing && i.consume_key(Modifiers::COMMAND, Key::Z),
                 !typing
                     && (i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
@@ -654,18 +1200,73 @@ impl ColorazoApp {
                 .filter(|p| !p.as_os_str().is_empty())
                 .collect()
         });
-        if let Some(p) = dropped.into_iter().next() {
-            self.open_path(p);
+        // Dropped files open next to the images already open (BUILD_PLAN §10).
+        if !dropped.is_empty() && !self.linked {
+            self.open_paths(dropped);
         }
     }
 
     fn menu(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
+            let has = self.doc.is_some() && self.busy.is_none();
             ui.menu_button(tr("menu.file"), |ui| {
-                if ui.button(tr("menu.open")).clicked() {
-                    ui.close();
-                    self.open_dialog();
+                if !self.linked {
+                    if ui
+                        .button(format!("{}  (Ctrl+O)", tr("menu.open")))
+                        .clicked()
+                    {
+                        ui.close();
+                        self.open_dialog();
+                    }
+                    ui.menu_button(tr("menu.open_recent"), |ui| {
+                        if self.prefs.recent_files.is_empty() {
+                            ui.weak(tr("menu.none"));
+                        }
+                        for p in self.prefs.recent_files.clone() {
+                            if ui.button(p.display().to_string()).clicked() {
+                                ui.close();
+                                self.open_paths(vec![p]);
+                            }
+                        }
+                    });
+                    ui.separator();
+                    if ui
+                        .add_enabled(
+                            has,
+                            egui::Button::new(format!("{}  (Ctrl+S)", tr("menu.save"))),
+                        )
+                        .clicked()
+                    {
+                        ui.close();
+                        self.save(false);
+                    }
+                    if ui
+                        .add_enabled(
+                            has,
+                            egui::Button::new(format!("{}  (Ctrl+Shift+S)", tr("menu.save_as"))),
+                        )
+                        .clicked()
+                    {
+                        ui.close();
+                        self.save(true);
+                    }
+                    if ui
+                        .add_enabled(has, egui::Button::new(tr("menu.save_all")))
+                        .on_hover_text(tr("menu.save_all_hint"))
+                        .clicked()
+                    {
+                        ui.close();
+                        self.save_all();
+                    }
                 }
+                ui.menu_button(tr("menu.export_as"), |ui| {
+                    for f in crate::prefs::ExportFormat::ALL {
+                        if ui.add_enabled(has, egui::Button::new(f.label())).clicked() {
+                            ui.close();
+                            self.quick_export(f);
+                        }
+                    }
+                });
                 ui.separator();
                 if ui.button(tr("left.menu.save")).clicked() {
                     ui.close();
@@ -676,8 +1277,36 @@ impl ColorazoApp {
                     self.import_presets();
                 }
                 ui.separator();
+                if ui
+                    .checkbox(&mut self.prefs.keep_in_tray, tr("prefs.keep_in_tray"))
+                    .on_hover_text(tr("prefs.keep_in_tray_hint"))
+                    .changed()
+                {
+                    self.save_prefs();
+                    self.sync_tray();
+                }
                 if ui.button(tr("menu.quit")).clicked() {
+                    ui.close();
+                    self.quitting = true;
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            });
+            ui.menu_button("PhotoCraft", |ui| {
+                if ui.button(tr("menu.start_linked")).clicked() {
+                    ui.close();
+                    self.linked = true;
+                    self.run_task(tr("busy.starting_pc"), tasks::start_linked_photocraft);
+                }
+                if ui
+                    .button(format!("{}  (Ctrl+Alt+C)", tr("menu.fetch")))
+                    .clicked()
+                {
+                    ui.close();
+                    self.fetch();
+                }
+                if ui.button(tr("menu.paste")).clicked() {
+                    ui.close();
+                    self.run_task(tr("busy.pasting"), tasks::paste_clipboard);
                 }
             });
             ui.menu_button(tr("menu.edit"), |ui| {
@@ -757,9 +1386,20 @@ impl ColorazoApp {
 
     fn bottom_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            if self.loading {
+            let src = match self.doc.as_ref().map(|d| &d.origin) {
+                Some(Origin::PhotoCraft(_)) => tr("source.photocraft"),
+                Some(Origin::Clipboard) => tr("source.clipboard"),
+                Some(Origin::File(_)) => tr("source.standalone"),
+                None if self.linked => tr("source.linked_waiting"),
+                None => "",
+            };
+            if !src.is_empty() {
+                ui.label(src);
+                ui.separator();
+            }
+            if let Some(b) = &self.busy {
                 ui.spinner();
-                ui.label(tr("status.loading"));
+                ui.label(b.as_str());
             }
             if let Some(doc) = &self.doc {
                 ui.label(format!(
@@ -776,6 +1416,42 @@ impl ColorazoApp {
                 ui.separator();
                 ui.label(trf("status.filters", &[&self.settings.stack.len()]));
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let has = self.doc.is_some() && self.busy.is_none();
+                let apply_label = match self.doc.as_ref().map(|d| &d.origin) {
+                    Some(Origin::File(_)) if !self.others.is_empty() => tr("button.save_all"),
+                    Some(Origin::File(_)) | None => tr("button.save"),
+                    _ => tr("button.apply"),
+                };
+                if ui
+                    .add_enabled(has, egui::Button::new(format!("  {apply_label}  ")))
+                    .clicked()
+                {
+                    self.finish();
+                }
+                if ui
+                    .add_enabled(self.doc.is_some(), egui::Button::new(tr("button.cancel")))
+                    .on_hover_text(tr("button.cancel_hint"))
+                    .clicked()
+                {
+                    self.cancel();
+                }
+                // Only files can be saved for later; in linked mode Apply sends back to PhotoCraft.
+                let can_later = !self.linked
+                    && matches!(self.doc.as_ref().map(|d| &d.origin), Some(Origin::File(_)));
+                let mut later = self.edit_later && can_later;
+                if ui
+                    .add_enabled(
+                        can_later,
+                        egui::Checkbox::new(&mut later, tr("bottom.edit_later")),
+                    )
+                    .on_hover_text(tr("bottom.edit_later_tip"))
+                    .on_disabled_hover_text(tr("bottom.edit_later_hint"))
+                    .changed()
+                {
+                    self.edit_later = later;
+                }
+            });
         });
     }
 
@@ -872,6 +1548,12 @@ impl ColorazoApp {
                 view::show(ui, &mut self.view, Some(layers))
             }
         };
+        // Several open images: their thumbnails at the bottom of the view.
+        if self.others.len() + usize::from(self.doc.is_some()) > 1 {
+            if let Some(i) = self.image_strip(ui, ui.max_rect()) {
+                self.switch_to(i);
+            }
+        }
         let key = (self.view.zoom, self.view.center);
         if key != self.last_view {
             self.last_view = key;
@@ -1030,6 +1712,7 @@ impl ColorazoApp {
     /// Is a question with buttons showing? Then the local adjustment keys pause.
     fn dialog_open(&self) -> bool {
         self.ai.ask.is_some()
+            || self.later_prompt.is_some()
             || self.panel.local.confirm_delete.is_some()
             || self.save_dialog.is_some()
             || self.left.dialog.is_some()
@@ -1146,7 +1829,7 @@ impl ColorazoApp {
         };
         ctx.request_repaint_after(Duration::from_millis(30));
         match d.stage {
-            0 if self.doc.is_some() => {
+            0 if self.doc.is_some() && self.open_images().len() >= d.files => {
                 if let Some(q) = &d.preset {
                     // A preset number or name, or else a recipe such as `hsl(Blue Sky) + curves(01)`.
                     let built = match colorazo_core::presets::builtin::find(q) {
@@ -1217,6 +1900,8 @@ impl ColorazoApp {
                 && self.thumbs.idle() =>
             {
                 d.frames += 1;
+                // Messages would cover the image strip.
+                self.toasts.clear();
                 // A few frames so the texture and layout settle.
                 if d.frames > 5 {
                     let path = d.shot.clone();
@@ -1256,18 +1941,22 @@ pub fn is_image(p: &Path) -> bool {
 }
 
 impl eframe::App for ColorazoApp {
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        self.record_last_edit();
-    }
-
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.handle_messages();
         self.demo_tick(ctx);
         self.shortcuts(ctx);
         let dragging = ctx.input(|i| i.pointer.any_down());
         self.schedule(dragging);
-        if self.needs_full || self.shown_generation != self.generation {
+        if self.busy.is_some() || self.needs_full || self.shown_generation != self.generation {
             ctx.request_repaint_after(Duration::from_millis(50));
+        }
+        if std::mem::take(&mut self.start_in_background) {
+            self.send_to_background();
+        }
+        if ctx.input(|i| i.viewport().close_requested()) && self.tray.is_some() && !self.quitting {
+            // "Keep running in the notification area": closing only hides the window.
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            crate::tray::hide();
         }
     }
 
@@ -1306,6 +1995,7 @@ impl eframe::App for ColorazoApp {
         self.left_out(out);
         self.save_preset_dialog(&ctx);
         self.ai_window(&ctx);
+        self.later_window(&ctx);
         self.local_confirm(&ctx);
         self.queue_thumbs();
         self.toasts(&ctx);

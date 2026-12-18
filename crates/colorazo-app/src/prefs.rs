@@ -1,5 +1,6 @@
 //! Preferences (BUILD_PLAN §8.2, §10): what the left panel's Filters list remembers between sessions:
-//! each filter's default look (the bookmark), favourite filters and looks, and recently used looks.
+//! each filter's default look (the bookmark), favourite filters and looks, and recently used looks; and
+//! the file choices (recent files, Quick Export, keep running in the notification area).
 //! Saved as `prefs.json` in the config folder (`ProjectDirs("org", "colorazo", "Colorazo")`).
 
 use colorazo_core::FilterKind;
@@ -9,8 +10,42 @@ use std::path::{Path, PathBuf};
 
 /// Number of looks remembered for "Recently used".
 pub const MAX_RECENT_LOOKS: usize = 20;
+/// Number of files in File › Open Recent.
+pub const MAX_RECENT_FILES: usize = 10;
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// File format of Quick Export (File › Export As).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ExportFormat {
+    Tiff8,
+    #[default]
+    Tiff16,
+    Jpeg,
+}
+
+impl ExportFormat {
+    pub const ALL: [ExportFormat; 3] = [
+        ExportFormat::Jpeg,
+        ExportFormat::Tiff8,
+        ExportFormat::Tiff16,
+    ];
+
+    pub fn ext(self) -> &'static str {
+        match self {
+            ExportFormat::Jpeg => "jpg",
+            _ => "tif",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ExportFormat::Tiff8 => "TIFF 8-bit",
+            ExportFormat::Tiff16 => "TIFF 16-bit",
+            ExportFormat::Jpeg => "JPEG",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
     /// Filter id → index of its default look (0-based; missing = the first look).
@@ -23,6 +58,30 @@ pub struct Prefs {
     pub recent_looks: Vec<String>,
     /// "Don't ask again" in the question before deleting a local adjustment.
     pub skip_local_delete_confirm: bool,
+    /// File › Open Recent, most recent first.
+    pub recent_files: Vec<PathBuf>,
+    /// Quick Export: JPEG quality 1..100.
+    pub jpeg_quality: u8,
+    /// Quick Export folder; `None` = next to the original.
+    pub export_folder: Option<PathBuf>,
+    /// Closing the window keeps Colorazo running in the notification area (hotkey stays active).
+    pub keep_in_tray: bool,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            default_looks: BTreeMap::new(),
+            favorite_filters: Vec::new(),
+            favorite_looks: Vec::new(),
+            recent_looks: Vec::new(),
+            skip_local_delete_confirm: false,
+            recent_files: Vec::new(),
+            jpeg_quality: 90,
+            export_folder: None,
+            keep_in_tray: false,
+        }
+    }
 }
 
 /// The config folder (prefs, library).
@@ -39,6 +98,13 @@ pub fn look_key(kind: FilterKind, look: usize) -> String {
 }
 
 impl Prefs {
+    /// Puts `p` at the top of File › Open Recent.
+    pub fn add_recent_file(&mut self, p: PathBuf) {
+        self.recent_files.retain(|r| r != &p);
+        self.recent_files.insert(0, p);
+        self.recent_files.truncate(MAX_RECENT_FILES);
+    }
+
     pub fn path() -> PathBuf {
         config_dir().join("prefs.json")
     }

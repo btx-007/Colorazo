@@ -262,6 +262,11 @@ Still open:
 - Sample: `samples/light_shaping/compare.jpg`. The user's foggy-forest photo and a woodpile photo were used for
   tuning (not committed).
 
+## Release 0.1.0 (2026-12-18)
+
+- First public release (`v0.1.0`): phases 0–10 plus Dodge & Burn (filter 64) and Light Shaping (filter 65),
+  both tried by the user in the installed app. Built together with Silverazo 0.3.1 (same shared crates).
+
 ## Ideas for after phase 10
 
 - **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their

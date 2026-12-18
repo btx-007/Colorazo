@@ -17,3 +17,7 @@ serde_json = { workspace = true }
 clap = { version = "4", features = ["derive"] }
 # A faster memory allocator: the default Windows heap maps fresh pages for every new image (docs/tuning.md).
 mimalloc = { version = "0.1", default-features = false }
+
+# Windows: name, version and icon inside the .exe (build.rs).
+[build-dependencies]
+winresource = "0.1"

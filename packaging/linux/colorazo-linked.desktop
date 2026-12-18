@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=PhotoCraft (Colorazo linked)
+Comment=Starts PhotoCraft linked to Colorazo; Ctrl+Alt+C edits the current image
+Exec=colorazo-launch
+Icon=colorazo
+Terminal=false
+Categories=Graphics;Photography;

@@ -209,6 +209,34 @@ Still open:
 - Samples: `samples/phase9/lite_014.jpg`, `lite_030.jpg`, `lite_039.jpg` (`colorazo-cli --lite`).
 - Still to do on the user's PC: install the plug-in in PhotoCraft (`plugin.install`) and time the slow looks.
 
+## Phase 10: packaging and release (2026-12-18)
+
+- **Windows installer** `packaging/windows/colorazo.wxs` (WiX 3), built by `scripts/package-windows.ps1` into
+  `dist/Colorazo-<version>-x64.msi`:
+  - per user, in `%LOCALAPPDATA%\Programs\Colorazo`, with its own UpgradeCode and component ids, so it installs
+    next to Silverazo;
+  - files: `colorazo.exe`, `colorazo-launch.exe`, `colorazo-cli.exe`, `plugins/colorazo_filter.wasm`, the user
+    guide and the licence;
+  - Start menu: "Colorazo", "PhotoCraft (Colorazo linked)", "Colorazo User Guide";
+  - "Open with" for JPEG, PNG and TIFF (ProgID `Colorazo.Image`; never the default program);
+  - the shared link folder `%APPDATA%\azo-link` is never touched, so uninstalling one app leaves the other working.
+- **macOS** `scripts/package-macos.sh` (cargo-bundle, `org.colorazo.app`) and **Linux**
+  `scripts/package-linux.sh` (tar.gz with `install.sh` and two `.desktop` files). Both are untested.
+- **Version info** in the three programs (`build.rs` with `winresource`): name, description, version, icon.
+- **Icons** `packaging/icons/` (colour wheel, as the tray icon), written by `scripts/make-icons.py`.
+- **User guide** `docs/user-guide.src.html` → `docs/user-guide.html` (`scripts/make-user-guide.ps1`, pictures
+  inlined), opened by the new **Help › User guide**. **Help › About** shows the version.
+- **README** with Download, Privacy and Code signing policy sections; `docs/code-signing.md` lists the SignPath
+  steps (project slug `colorazo`).
+- **Release workflow** `.github/workflows/package.yml`: builds all three packages on every push to `main`
+  (with the Silverazo checkout next to the repository, as in CI); a `v*` tag publishes a GitHub Release when
+  Windows and Linux succeed, with or without the macOS package. SignPath signing runs only once the repository
+  variable `SIGNPATH_ORGANIZATION_ID` is set.
+- WiX is not installed on the development PC, so the first MSI is built by the workflow.
+- Still to do on the user's PC (acceptance): install next to Silverazo, start "PhotoCraft (Colorazo linked)"
+  (one PhotoCraft, both apps in the tray), round trip with Ctrl+Alt+C and Ctrl+Alt+A, then uninstall one app
+  and check that the other still works.
+
 ## Ideas for after phase 10
 
 - **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their

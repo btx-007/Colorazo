@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Colorazo
+GenericName=Colour-effects photo editor
+Comment=Colour filters, film looks and effects for photos
+Exec=colorazo %F
+Icon=colorazo
+Terminal=false
+Categories=Graphics;Photography;
+MimeType=image/jpeg;image/png;image/tiff;

@@ -143,6 +143,8 @@ pub struct ColorazoApp {
     quitting: bool,
     /// Started with `--tray` by a launcher: go to the background after the first frame.
     start_in_background: bool,
+    /// Help › About is open.
+    about: bool,
     _hotkey: Option<global_hotkey::GlobalHotKeyManager>,
     toasts: Vec<Toast>,
     demo: Option<Demo>,
@@ -218,6 +220,7 @@ impl ColorazoApp {
             tray: None,
             quitting: false,
             start_in_background: background,
+            about: false,
             _hotkey: hotkey,
             toasts,
             demo: Demo::from_env(files.len()),
@@ -699,6 +702,55 @@ impl ColorazoApp {
                 Msg::OpenFiles(files) => self.open_paths(files),
             }
         }
+    }
+
+    /// Help › User guide: `docs/user-guide.html` next to the program (installed), else in the working
+    /// folder (development). Opened in the system's browser.
+    fn open_user_guide(&mut self) {
+        let guide = std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(|d| d.join("docs").join("user-guide.html")))
+            .filter(|p| p.is_file())
+            .or_else(|| Some(PathBuf::from("docs/user-guide.html")).filter(|p| p.is_file()));
+        let Some(p) = guide else {
+            self.toast(tr("toast.guide_missing"), false);
+            return;
+        };
+        #[cfg(windows)]
+        let r = std::process::Command::new("explorer").arg(&p).spawn();
+        #[cfg(target_os = "macos")]
+        let r = std::process::Command::new("open").arg(&p).spawn();
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let r = std::process::Command::new("xdg-open").arg(&p).spawn();
+        if let Err(e) = r {
+            self.toast(format!("{e}"), true);
+        }
+    }
+
+    /// Help › About.
+    fn about_window(&mut self, ctx: &egui::Context) {
+        if !self.about {
+            return;
+        }
+        let (enter, esc) = azo_ui::widgets::dialog_keys(ctx);
+        if enter || esc {
+            self.about = false;
+        }
+        egui::Window::new(tr("menu.about"))
+            .open(&mut self.about)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .show(ctx, |ui| {
+                ui.heading("Colorazo");
+                ui.label(format!(
+                    "{} {}",
+                    tr("about.version"),
+                    env!("CARGO_PKG_VERSION")
+                ));
+                ui.label(tr("about.text"));
+                ui.hyperlink("https://github.com/btx-007/Colorazo");
+            });
     }
 
     /// "Continue editing?" for an edit-later TIFF.
@@ -1341,6 +1393,16 @@ impl ColorazoApp {
                     self.view.set_percent(100.0);
                 }
             });
+            ui.menu_button(tr("menu.help"), |ui| {
+                if ui.button(tr("menu.user_guide")).clicked() {
+                    ui.close();
+                    self.open_user_guide();
+                }
+                if ui.button(tr("menu.about")).clicked() {
+                    ui.close();
+                    self.about = true;
+                }
+            });
         });
     }
 
@@ -1713,6 +1775,7 @@ impl ColorazoApp {
     fn dialog_open(&self) -> bool {
         self.ai.ask.is_some()
             || self.later_prompt.is_some()
+            || self.about
             || self.panel.local.confirm_delete.is_some()
             || self.save_dialog.is_some()
             || self.left.dialog.is_some()
@@ -1996,6 +2059,7 @@ impl eframe::App for ColorazoApp {
         self.save_preset_dialog(&ctx);
         self.ai_window(&ctx);
         self.later_window(&ctx);
+        self.about_window(&ctx);
         self.local_confirm(&ctx);
         self.queue_thumbs();
         self.toasts(&ctx);

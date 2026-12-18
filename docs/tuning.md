@@ -186,6 +186,11 @@ is being dragged.
 Shared maths; its constants are recorded in Silverazo's `docs/tuning.md` ("Dodge & Burn"). Colorazo runs it on
 Oklab `L` (`filters::on_l`). For the plug-in's blur cap it counts as one blur reaching 2.5 σ (`reach_pct`).
 
+## Light Shaping (filter 65)
+
+Shared maths; its constants are in Silverazo's `docs/tuning.md` ("Light Shaping"). Runs on Oklab `L`. The tile
+margin cap went from 25 % to 100 % of the short side for it (`render::tile_margin`).
+
 ## Phase 9 (WASM filter plug-in)
 
 - **Lite pipeline** (`colorazo-core/src/lite.rs`). It is shared by the plug-in and `colorazo-cli apply --lite`.

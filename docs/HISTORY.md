@@ -250,6 +250,18 @@ Still open:
 - Samples: `samples/dodge_burn/` (`db_standard`, `db_strong`, `db_fine`, `db_large`, and `crop_compare.jpg`:
   original, Standard and Strong at 1:1).
 
+## After phase 10: Light Shaping (2026-12-18)
+
+- Filter 65 **Light Shaping** (`light_shaping`), from the user's original Dodge & Burn idea (landscapes enhanced
+  as with many radial filters by hand): broad areas lighter than their wide surroundings get brighter, darker
+  ones darker, as soft pools; texture keeps its contrast. Sliders Brighten Light Areas, Darken Shadow Areas,
+  Area Size, Follow Edges, Protect Highlights; 7 looks; categories Light, Tone. Not in the PhotoCraft plug-in
+  (blurs of up to 9 × the area size).
+- Shared maths in `azo-core/src/filters/light_shaping.rs`; Silverazo has it as a section too.
+- Tile margins may now reach 100 % of the short side (was 25 %), so zoomed regions match the whole render.
+- Sample: `samples/light_shaping/compare.jpg`. The user's foggy-forest photo and a woodpile photo were used for
+  tuning (not committed).
+
 ## Ideas for after phase 10
 
 - **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their

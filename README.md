@@ -4,7 +4,7 @@ A colour-effects photo editor written in Rust, with a live preview and a link to
 [PhotoCraft](https://github.com/storytold/photocraft) image editor. Sister app of
 [Silverazo](https://github.com/btx-007/Silverazo) (black and white).
 
-Colorazo stacks up to 15 filters on a photo: 64 colour, tone, light, film and effect filters, each with its own
+Colorazo stacks up to 15 filters on a photo: 65 colour, tone, light, film and effect filters, each with its own
 looks, blending mode, opacity and local adjustments (control points, lines, polygons, range masks and AI
 selections). 40 built-in presets build whole stacks at once. It runs on its own as a desktop app, or next to
 PhotoCraft: press **Ctrl+Alt+C** in PhotoCraft to edit the current image, then **Apply** to get the result back
@@ -60,9 +60,9 @@ statement for the signed programs is in [Privacy](#privacy) above.
 
 ## Features
 
-- **Filters:** 64 filters with 3–8 looks each: colour balance and grading, contrast and detail tools, light
+- **Filters:** 65 filters with 3–8 looks each: colour balance and grading, contrast and detail tools, light
   (sunlight, reflector, center light), softness and glow, fog, film looks and grain, black and white, toners,
-  vignettes, graduated filters, borders, Dodge & Burn (shared with Silverazo) and more.
+  vignettes, graduated filters, borders, Dodge & Burn and Light Shaping (both shared with Silverazo) and more.
 - **Stack:** up to 15 filters in any order, the same filter several times, 14 blending modes, opacity per filter.
 - **Local adjustments** on every filter: control points, lines and polygons, luminosity and colour masks,
   imported masks, and AI selections (object, area, depth).
@@ -141,7 +141,7 @@ about 18 MP (`docs/tuning.md`, Phase 9).
 
 | Path | Contents |
 |---|---|
-| `crates/colorazo-core` | All of Colorazo's pixel math: working space, blending, the filter stack, 64 filters, presets, the plug-in's lite pipeline. Also builds as `no_std + alloc` for WebAssembly. |
+| `crates/colorazo-core` | All of Colorazo's pixel math: working space, blending, the filter stack, 65 filters, presets, the plug-in's lite pipeline. Also builds as `no_std + alloc` for WebAssembly. |
 | `crates/colorazo-app` | The egui desktop editor. |
 | `crates/colorazo-cli` | Command-line renderer. |
 | `crates/colorazo-launch` | The linked launcher. |

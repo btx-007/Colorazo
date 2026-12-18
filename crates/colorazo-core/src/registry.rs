@@ -234,6 +234,7 @@ registry! {
     InstantTransfer => instant_transfer,
     // After phase 10: shared with Silverazo.
     DodgeBurn => dodge_burn,
+    LightShaping => light_shaping,
 }
 
 #[cfg(test)]

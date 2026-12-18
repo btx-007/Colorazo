@@ -16,5 +16,7 @@ after its preset number (`preset_<n>.jpg`); `colorazo-cli list` shows the names.
   and "Save and edit later" (`COLORAZO_PRESET=014 colorazo P1080858.JPG milestone.jpg`).
 - `dodge_burn/`: filter 64 alone (`colorazo-cli apply --settings <file>` with one `dodge_burn` entry): looks
   Standard, Strong, Fine Detail and Large Areas; `crop_compare.jpg` shows original, Standard and Strong at 1:1.
+- `light_shaping/`: filter 65, look Standard (`compare.jpg`: original and result). The sample photo is a close-up,
+  so the effect is mild; it is meant for landscapes.
 - `phase9/`: what the PhotoCraft plug-in produces (`colorazo-cli apply --lite --preset <n>`): 014 Teal & Orange,
   030 Seventies, 039 Night Walk.

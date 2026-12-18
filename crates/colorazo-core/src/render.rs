@@ -238,7 +238,8 @@ pub fn opacity_field(f: &FilterInstance, src_lin: &ImageF32, ctx: &mut RenderCtx
 }
 
 /// How far (full-resolution pixels) the blurs of the enabled filters and the feathered masks reach.
-/// Reaches add up because the filters run one after another; capped at 25 % of the short side, plus 4 px.
+/// Reaches add up because the filters run one after another; capped at 100 % of the short side (Light
+/// Shaping reaches up to 9 × its area size; before it, 25 % was enough), plus 4 px.
 pub fn tile_margin(s: &Settings, short: f32) -> u32 {
     let mut pct = 0.0f32;
     for f in s.stack.iter().filter(|f| f.enabled) {
@@ -253,7 +254,7 @@ pub fn tile_margin(s: &Settings, short: f32) -> u32 {
             })
             .fold(0.0, f32::max);
     }
-    ceilf(pct.min(25.0) * short / 100.0) as u32 + 4
+    ceilf(pct.min(100.0) * short / 100.0) as u32 + 4
 }
 
 /// Crops a region from an image.

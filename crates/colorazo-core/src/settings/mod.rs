@@ -47,6 +47,7 @@ pub mod infrared;
 pub mod instant_transfer;
 pub mod lens_vignette;
 pub mod light_balance;
+pub mod light_shaping;
 pub mod low_key;
 pub mod muted_morning;
 pub mod night;

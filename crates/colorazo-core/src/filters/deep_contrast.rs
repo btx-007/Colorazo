@@ -48,9 +48,9 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, _stats: Option<&Stats>) 
             structure_at(l, td, 0.6, ctx.radii);
             structure_at(l, 0.5 * tk, 3.0, ctx.radii);
             if tk > 0.0 {
-                let e = 1.0 + 0.4 * tk;
+                let pw = crate::space::PowP::new(1.0 + 0.4 * tk);
                 for v in &mut l.data {
-                    *v = libm::powf(*v, e);
+                    *v = pw.at(*v);
                 }
             }
         })

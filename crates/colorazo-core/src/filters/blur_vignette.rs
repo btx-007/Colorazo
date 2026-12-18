@@ -54,7 +54,7 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, _stats: Option<&Stats>) 
     let Some(map) = VignetteMap::new(&vp, &ctx.canvas, w, img.h as usize) else {
         return img.clone();
     };
-    let gamma = 0.25 + 1.5 * p.transition / 100.0;
+    let pw = crate::space::PowP::new(0.25 + 1.5 * p.transition / 100.0);
     let b = blur_rgb(&to_linear(img), sigma_pct(p), ctx.radii);
     let mut out = img.clone();
     for (i, px) in out.data.iter_mut().enumerate() {
@@ -62,7 +62,7 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, _stats: Option<&Stats>) 
         if r == 0.0 {
             continue;
         }
-        let r = libm::powf(r, gamma);
+        let r = pw.at(r);
         let (a, bb) = (lin3(*px), b.data[i]);
         *px = fit(enc3([0, 1, 2].map(|k| lerp(a[k], bb[k], r))));
     }

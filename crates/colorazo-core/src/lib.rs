@@ -22,6 +22,7 @@ extern crate alloc;
 pub mod blend;
 pub mod cache;
 pub mod filters;
+pub mod lite;
 pub mod presets;
 pub mod registry;
 pub mod render;

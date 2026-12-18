@@ -180,3 +180,51 @@ is being dragged.
 - **AI input.** The AI models get the 1600 px preview proxy (it is larger than their 1024 px input) instead of the
   full image. Colorazo's working space is already sRGB-encoded, so no conversion from linear light is needed.
 - **Screenshot mode** gained `COLORAZO_LOCAL=x,y,size,op;…`: control points on the selected filter.
+
+## Phase 9 (WASM filter plug-in)
+
+- **Lite pipeline** (`colorazo-core/src/lite.rs`). It is shared by the plug-in and `colorazo-cli apply --lite`.
+  - It runs the chosen preset's stack. Saturation / Warmth / Contrast add one Global Adjustments filter at the end.
+  - Strength is the opacity of the result over the original, exact at 0 and 100.
+  - Input is the stored (sRGB-encoded) values, which is already Colorazo's working space, so no conversion is
+    needed.
+- **Plug-in safe presets: 35 of 40.** Left out:
+  - 001 Clean Pop: Smart Contrast measures the whole image.
+  - 005 True Color: Remove Color Cast measures the whole image.
+  - 008 Clear Air: Haze Removal.
+  - 023 Soft Portrait and 025 Studio Clean: Skin Smoothing.
+
+  Detail Boost with the Large radius is refused too (no preset uses it).
+  - `FilterInfo::plugin_safe` stays as it was. The lite module adds the plan's extra exclusions
+    (`lite::kind_is_safe`, `instance_is_safe`).
+- **Blur cap.** All blurs together must reach at most `overlap − 2` = 62 px.
+  - `reach_pct` is read as 2σ per blur. Halation and Soft Focus count as 3 chained blurs, Infrared and Deep
+    Contrast as 2.
+  - One common cap on σ is found by bisection, as in Silverazo.
+  - On big photos, wide blurs (glows, fog, blur vignette) are therefore smaller than in the desktop app.
+    `colorazo-cli --lite` applies the same cap.
+- **Tile border 64 px**, as Silverazo. Tiles match the whole-image render exactly:
+  - host test: all 35 looks;
+  - wasm test: four looks with chained blurs, blend modes, grain and vignettes, 0/255 difference.
+- **Speed work**, measured in instructions per pixel in wasmi, the interpreter PhotoCraft uses
+  (`profile_cost`, an ignored test; built with the test-only `profile` feature).
+  - Measured costs of single operations: `powf` 716 instructions, `cosf` 491, `atan2f` 283, `cbrtf` 82, the
+    sRGB tables ~55, an Oklab round trip ~800.
+  - Exact rewrites:
+    - lens vignette: `cos⁴(atan x) = 1/(1+x²)²`, and the column and row powers computed once each;
+    - `enc` above 1 (colours past white, before `fit`) as `∛v·(∛v)^¼` instead of `powf`, kept out of line.
+  - Near-exact rewrites (relative error < 3e-6, also in the desktop app):
+    - fixed powers through `PowP` (azo-core's `PowFixed`): film gamma, cross-process curves, High/Low Key,
+      Deep Contrast, blur vignette, lens vignette root;
+    - cos/sin from azo-core's quarter-degree tables: hue rotation, Color Contrast, `ab_of`.
+  - Result: mean of the 35 looks 6,439 → ~5,800. The film looks with grain went from 12,800 to ~10,000–12,000
+    (039 Night Walk is the slowest).
+  - Grain is most of what remains: three blurred noise fields, in shared azo-core code. Making it cheaper would
+    change Silverazo's grain too, so it is left alone.
+- **Expected time in PhotoCraft.** Silverazo measured ~4,200 instructions per pixel → ~30 s for 26 MP on 12 cores.
+  At that rate:
+  - most Colorazo looks take 20–45 s on 26 MP;
+  - the grainy film looks take ~80 s, which is over PhotoCraft's 60 s limit. They work on photos up to about
+    18 MP. The desktop editor has no limit.
+  - The speed guard in `wasm_module.rs` is 14,000 per tile pixel.
+

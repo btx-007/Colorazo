@@ -9,7 +9,7 @@ use super::vignette::vignette_image;
 use super::{add_grain, contrast_l, on_l, split_tint, FilterCtx};
 use crate::presets::films::Film;
 use crate::settings::film_look::FilmDetails;
-use crate::space::{fit, map_image, sat, ImageE};
+use crate::space::{fit, map_image, sat, ImageE, PowP};
 use azo_core::filters::grain::{GrainLayer, FILM_SEED};
 use azo_core::filters::vignette::VignetteParams;
 use azo_core::math::lerp;
@@ -59,9 +59,10 @@ pub fn film(img: &ImageE, d: &FilmDetails, ctx: &FilterCtx) -> ImageE {
     let gamma = [d.gamma_r, d.gamma_g, d.gamma_b];
     let (ts, tf) = (d.saturation / 100.0, d.fade / 100.0);
     let (as_, ah) = (d.shadow_tint / 100.0, d.highlight_tint / 100.0);
+    let pw = gamma.map(PowP::new);
     let mut cur = map_image(img, |px| {
         [0, 1, 2].map(|k| {
-            let x = libm::powf(px[k].clamp(0.0, 1.0), gamma[k]);
+            let x = pw[k].at(px[k].clamp(0.0, 1.0));
             d.lift + (1.0 - d.lift) * x
         })
     });

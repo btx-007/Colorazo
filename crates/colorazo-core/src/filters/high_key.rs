@@ -45,9 +45,9 @@ pub fn apply(img: &ImageE, p: &Params, _ctx: &FilterCtx, _stats: Option<&Stats>)
     } else {
         on_l(img, |l| {
             let orig = l.clone();
-            let e = 1.0 + 2.0 * tb;
+            let pw = crate::space::PowP::new(1.0 + 2.0 * tb);
             for v in &mut l.data {
-                *v = 1.0 - libm::powf(1.0 - *v, e);
+                *v = 1.0 - pw.at(1.0 - *v);
             }
             contrast_l(l, p.contrast);
             for (v, o) in l.data.iter_mut().zip(&orig.data) {

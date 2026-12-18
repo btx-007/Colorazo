@@ -14,3 +14,5 @@ after its preset number (`preset_<n>.jpg`); `colorazo-cli list` shows the names.
   blue cap in colour (`COLORAZO_PRESET="bw(01)" COLORAZO_SELECT=0 COLORAZO_LOCAL="0.63,0.15,22,0"`).
 - `phase8/`: two images open at once: the strip at the bottom of the view and the bottom bar with Save all, Cancel
   and "Save and edit later" (`COLORAZO_PRESET=014 colorazo P1080858.JPG milestone.jpg`).
+- `phase9/`: what the PhotoCraft plug-in produces (`colorazo-cli apply --lite --preset <n>`): 014 Teal & Orange,
+  030 Seventies, 039 Night Walk.

@@ -190,6 +190,25 @@ Still open:
   - the two-client probe (its results go into `Silverazo/docs/photocraft-api-findings.md`);
   - Ctrl+Alt+A and Ctrl+Alt+C with both apps in the tray and one linked PhotoCraft.
 
+## Phase 9: WASM filter plug-in (2026-12-18)
+
+- `plugins/colorazo-filter`: the PhotoCraft filter plug-in, **Filter › Plug-ins › Colorazo**.
+  - A WebAssembly module with no imports, using the same ABI as Silverazo's.
+  - Its manifest is `org.colorazo.color` with these controls: Look (35 presets), Strength, Saturation, Warmth,
+    Contrast.
+- `colorazo-core/src/lite.rs`: the pipeline the plug-in runs. It works tile by tile with canvas coordinates and
+  capped blurs. `colorazo-cli apply --lite` renders the same, and `colorazo-cli list` marks the presets the
+  plug-in leaves out.
+- Acceptance tests pass:
+  - the import section is empty and the ABI exports exist;
+  - the manifest read from the module equals the expected one;
+  - PhotoCraft-sized tiles match the CLI lite render exactly (0/255);
+  - tiles equal the whole image for every look;
+  - the look count is fixed at 35.
+- Faster maths, also used by the desktop app (results change by less than 3 millionths); see `docs/tuning.md`.
+- Samples: `samples/phase9/lite_014.jpg`, `lite_030.jpg`, `lite_039.jpg` (`colorazo-cli --lite`).
+- Still to do on the user's PC: install the plug-in in PhotoCraft (`plugin.install`) and time the slow looks.
+
 ## Ideas for after phase 10
 
 - **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their

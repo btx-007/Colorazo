@@ -3,15 +3,20 @@
 //! ```text
 //! colorazo-cli apply --in a.tif --out b.tif [--preset "014 Teal & Orange"] [--settings s.json]
 //!                    [--depth 8|16] [--quality 90]
+//!                    [--lite [--strength 100] [--saturation 0] [--warmth 0] [--contrast 0]]
 //! colorazo-cli list                      # filters with their looks, and the built-in presets
 //! ```
 //!
 //! Images are read and written in Colorazo's working space (sRGB-encoded values), so with the empty stack
 //! (preset 000 Neutral, the default) the output has exactly the input's pixel values.
+//!
+//! `--lite` renders exactly what the PhotoCraft filter plug-in produces (`colorazo_core::lite`): only the
+//! plug-in-safe presets, capped blurs, and the plug-in's sliders.
 
 use anyhow::{bail, Context, Result};
 use azo_io::{SaveOptions, Transfer};
 use clap::{Parser, Subcommand};
+use colorazo_core::lite::{self, LiteParams};
 use colorazo_core::presets::builtin::{self, PRESETS};
 use colorazo_core::{render_via_proxy, FilterKind, Settings};
 use std::path::{Path, PathBuf};
@@ -56,6 +61,36 @@ enum Cmd {
         /// JPEG quality 1..100.
         #[arg(long, default_value_t = 90)]
         quality: u8,
+        /// Render as the PhotoCraft filter plug-in does (needs --preset; not with --settings).
+        #[arg(long)]
+        lite: bool,
+        /// Plug-in slider: strength of the effect, 0..100 (with --lite).
+        #[arg(long, default_value_t = 100.0, requires = "lite")]
+        strength: f32,
+        /// Plug-in slider: saturation, −100..100 (with --lite).
+        #[arg(
+            long,
+            default_value_t = 0.0,
+            requires = "lite",
+            allow_hyphen_values = true
+        )]
+        saturation: f32,
+        /// Plug-in slider: warmth, −100..100 (with --lite).
+        #[arg(
+            long,
+            default_value_t = 0.0,
+            requires = "lite",
+            allow_hyphen_values = true
+        )]
+        warmth: f32,
+        /// Plug-in slider: contrast, −100..100 (with --lite).
+        #[arg(
+            long,
+            default_value_t = 0.0,
+            requires = "lite",
+            allow_hyphen_values = true
+        )]
+        contrast: f32,
     },
     /// Lists the filters with their looks, and the built-in presets.
     List,
@@ -70,14 +105,36 @@ fn main() -> Result<()> {
             settings,
             depth,
             quality,
-        } => apply(
-            &input,
-            &output,
-            preset.as_deref(),
-            settings.as_deref(),
-            depth,
-            quality,
-        ),
+            lite,
+            strength,
+            saturation,
+            warmth,
+            contrast,
+        } => {
+            let lite = lite
+                .then(|| -> Result<LiteParams> {
+                    if settings.is_some() {
+                        bail!("--lite works with --preset, not --settings");
+                    }
+                    Ok(LiteParams {
+                        look: preset.clone().unwrap_or_else(|| PRESETS[0].label()),
+                        strength,
+                        saturation,
+                        warmth,
+                        contrast,
+                    })
+                })
+                .transpose()?;
+            apply(
+                &input,
+                &output,
+                preset.as_deref(),
+                settings.as_deref(),
+                lite.as_ref(),
+                depth,
+                quality,
+            )
+        }
         Cmd::List => {
             list();
             Ok(())
@@ -112,14 +169,23 @@ fn apply(
     output: &Path,
     preset: Option<&str>,
     settings: Option<&Path>,
+    lite: Option<&LiteParams>,
     depth: Option<u8>,
     quality: u8,
 ) -> Result<()> {
-    let s = settings_from(preset, settings)?;
+    let s = match lite {
+        Some(p) => p
+            .settings()
+            .map_err(|e| anyhow::anyhow!("--lite: {e} (see `colorazo-cli list`)"))?,
+        None => settings_from(preset, settings)?,
+    };
     let t0 = Instant::now();
     let src = azo_io::load_with(input, Transfer::Encoded)?;
     let t1 = Instant::now();
-    let out = render_via_proxy(&src.image, &s, PROXY_LONG_EDGE);
+    let out = match lite {
+        Some(p) => lite::render_whole(&src.image, p).map_err(|e| anyhow::anyhow!("{e}"))?,
+        None => render_via_proxy(&src.image, &s, PROXY_LONG_EDGE),
+    };
     let t2 = Instant::now();
     let bit_depth = depth.unwrap_or(if src.bit_depth > 8 { 16 } else { 8 });
     if bit_depth != 8 && bit_depth != 16 {
@@ -164,6 +230,7 @@ fn list() {
     println!("\nBuilt-in presets:");
     for p in PRESETS {
         let state = match p.build() {
+            Ok(s) if !lite::settings_are_safe(&s) => "  [not in the PhotoCraft plug-in]".into(),
             Ok(_) => String::new(),
             Err(e) => format!("  [not available yet: {e}]"),
         };

@@ -34,8 +34,9 @@ pub fn look(n: usize) -> Option<Params> {
 /// The lens fall-off at normalised distance `rho`.
 #[inline]
 pub fn falloff(rho: f32, k: f32) -> f32 {
-    let c = libm::cosf(libm::atanf(rho * k));
-    let c2 = c * c;
+    // cos⁴(atan x) = 1 / (1 + x²)²: no trigonometry needed.
+    let x = rho * k;
+    let c2 = 1.0 / (1.0 + x * x);
     c2 * c2
 }
 
@@ -50,11 +51,17 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, _stats: Option<&Stats>) 
     let corner = libm::powf(1.0 + libm::powf(ar, n), 1.0 / n);
     let k = 2.0 - 1.4 * p.size / 100.0;
     let w = img.w as usize;
+    // `|u|^n` depends only on the column and `|v|^n` only on the row: computed once each.
+    let un: alloc::vec::Vec<f32> = (0..w)
+        .map(|x| libm::powf(((cv.x(x) / cv.w - p.center[0]) * 2.0).abs(), n))
+        .collect();
+    let vn: alloc::vec::Vec<f32> = (0..img.h as usize)
+        .map(|y| libm::powf(((cv.y(y) / cv.h - p.center[1]) * 2.0 * ar).abs(), n))
+        .collect();
+    let root = crate::space::PowP::new(1.0 / n);
     let mut out = img.clone();
     map_indexed(&mut out, |i, px| {
-        let u = ((cv.x(i % w) / cv.w - p.center[0]) * 2.0).abs();
-        let v = ((cv.y(i / w) / cv.h - p.center[1]) * 2.0 * ar).abs();
-        let rho = libm::powf(libm::powf(u, n) + libm::powf(v, n), 1.0 / n) / corner;
+        let rho = root.at(un[i % w] + vn[i / w]) / corner;
         let g = 1.0 + ta * (1.0 - falloff(rho, k)) * 1.5;
         fit(enc3(lin3(px).map(|c| (c * g).clamp(0.0, 1.0))))
     });

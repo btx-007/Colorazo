@@ -36,7 +36,7 @@ pub fn apply(img: &ImageE, p: &Params, _ctx: &FilterCtx, _stats: Option<&Stats>)
     } else {
         map_image(img, |px| {
             let (h, s, _) = hsv(px);
-            let d = libm::cosf((h - p.hue).to_radians()) * s;
+            let d = azo_core::tables::cos_deg(h - p.hue) * s;
             if d == 0.0 {
                 return px;
             }

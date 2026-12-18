@@ -10,7 +10,7 @@ use azo_core::color::{
     linear_to_oklab, linear_to_srgb, oklab_to_linear, rgb_to_hsv, srgb_to_linear,
 };
 use azo_core::image::{GrayF32, ImageF32};
-use azo_core::math::{clamp01, smooth};
+use azo_core::math::{clamp01, smooth, sqrtf};
 
 /// An image in the working space E (sRGB-encoded RGB). Same type as linear images, different meaning.
 pub type ImageE = ImageF32;
@@ -24,10 +24,43 @@ pub fn lin(v: f32) -> f32 {
     srgb_to_linear(v)
 }
 
-/// Inverse sRGB EOTF: linear → encoded (table, error < 1e-4).
+/// Inverse sRGB EOTF: linear → encoded (table, error < 1e-4). Above 1 (colours past white, before
+/// [`fit`]) `v^(1/2.4)` is computed as `∛v · ∛v^(1/4)` (= `v^(1/3 + 1/12)`): a cube root and two square
+/// roots instead of a `powf`, which costs ~9× more in the plug-in.
 #[inline]
 pub fn enc(v: f32) -> f32 {
-    linear_to_srgb(v)
+    if v < 1.0 {
+        linear_to_srgb(v)
+    } else {
+        enc_past_white(v)
+    }
+}
+
+/// [`enc`] for `v ≥ 1` (and NaN); kept out of line so the common path stays small.
+#[cold]
+#[inline(never)]
+fn enc_past_white(v: f32) -> f32 {
+    let c = libm::cbrtf(v);
+    1.055 * c * sqrtf(sqrtf(c)) - 0.055
+}
+
+/// `x^p` for many `x` and one exponent `p` fixed in advance (a table: relative error < 3e-6, a few
+/// multiplications instead of a `powf`). `x ≤ 0` gives 0.
+pub struct PowP(azo_core::tables::PowFixed);
+
+impl PowP {
+    pub fn new(p: f32) -> Self {
+        Self(azo_core::tables::PowFixed::new(p))
+    }
+
+    #[inline]
+    pub fn at(&self, x: f32) -> f32 {
+        if x <= 0.0 {
+            0.0
+        } else {
+            self.0.pow(x)
+        }
+    }
 }
 
 /// Linear RGB of an encoded pixel.
@@ -73,8 +106,11 @@ pub fn chroma_hue(a: f32, b: f32) -> (f32, f32) {
 /// Oklab a, b of chroma `c` and hue `h` (degrees).
 #[inline]
 pub fn ab_of(c: f32, h: f32) -> (f32, f32) {
-    let r = h.to_radians();
-    (c * libm::cosf(r), c * libm::sinf(r))
+    // Tables in quarter degrees (error < 1e-5): `cosf`/`sinf` cost hundreds of plug-in instructions.
+    (
+        c * azo_core::tables::cos_deg(h),
+        c * azo_core::tables::sin_deg(h),
+    )
 }
 
 /// HSV of an encoded pixel: hue in degrees (the RGB colour wheel: red 0, yellow 60, green 120, cyan 180,
@@ -184,8 +220,10 @@ pub fn rotate_hue(p: [f32; 3], deg: f32) -> [f32; 3] {
         return p;
     }
     let [l, a, b] = oklab(p);
-    let r = deg.to_radians();
-    let (c, s) = (libm::cosf(r), libm::sinf(r));
+    let (c, s) = (
+        azo_core::tables::cos_deg(deg),
+        azo_core::tables::sin_deg(deg),
+    );
     from_oklab([l, a * c - b * s, a * s + b * c])
 }
 

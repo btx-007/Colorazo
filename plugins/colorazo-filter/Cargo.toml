@@ -1,0 +1,26 @@
+[package]
+name = "colorazo-filter"
+description = "Colorazo: PhotoCraft filter plug-in (WebAssembly, no imports) applying Colorazo's plug-in-safe built-in presets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+# cdylib = the .wasm PhotoCraft loads; rlib = the same code for the host-side tests.
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Cost profiling: accept a `recipe` parameter (see `tests/wasm_module.rs`, `profile_cost`). Never installed.
+profile = ["dep:libm"]
+
+[dependencies]
+# `std-math`: exact float operations as WebAssembly instructions; no threads (see colorazo-core).
+colorazo-core = { path = "../../crates/colorazo-core", default-features = false, features = ["std-math"] }
+serde = { workspace = true }
+serde_json = "1"
+libm = { version = "0.2", optional = true }
+
+[dev-dependencies]
+# The interpreter PhotoCraft itself runs plug-ins with: the tests load the built .wasm the same way.
+wasmi = "2"
+colorazo-core = { path = "../../crates/colorazo-core" }

@@ -5,6 +5,7 @@ members = [
     "crates/colorazo-cli",
     "crates/colorazo-app",
     "crates/colorazo-launch",
+    "plugins/colorazo-filter",
 ]
 
 [workspace.package]

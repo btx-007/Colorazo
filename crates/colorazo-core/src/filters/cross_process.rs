@@ -34,8 +34,14 @@ pub fn apply(img: &ImageE, p: &Params, _ctx: &FilterCtx, _stats: Option<&Stats>)
         return img.clone();
     }
     let cv = curves(p.method);
+    // Each channel's power as a table (see `PowP`); the same curve as `Curve::at`.
+    let pw = cv.map(|c| crate::space::PowP::new(c.gamma));
     map_image(img, |px| {
-        fit([0, 1, 2].map(|k| lerp(px[k], cv[k].at(px[k]), t)))
+        fit([0, 1, 2].map(|k| {
+            let c = &cv[k];
+            let y = c.lift + (c.gain - c.lift) * pw[k].at(px[k].clamp(0.0, 1.0));
+            lerp(px[k], y, t)
+        }))
     })
 }
 

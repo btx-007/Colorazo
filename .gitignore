@@ -3,3 +3,6 @@
 *.pdf
 # Local development against a Silverazo checkout (BUILD_PLAN §2.2).
 /.cargo/config.toml
+# Planning and agent notes stay on the developer's PC ("BUILD_PLAN §…" in comments refers to them).
+/BUILD_PLAN.md
+/AGENTS.md

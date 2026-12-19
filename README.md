@@ -10,7 +10,7 @@ selections). 40 built-in presets build whole stacks at once. It runs on its own 
 PhotoCraft: press **Ctrl+Alt+C** in PhotoCraft to edit the current image, then **Apply** to get the result back
 as a new layer.
 
-> **Status:** phases 0–10 of [`BUILD_PLAN.md`](BUILD_PLAN.md) are done: engine, editor, PhotoCraft link,
+> **Status:** phases 0–10 of the build plan are done: engine, editor, PhotoCraft link,
 > PhotoCraft filter plug-in and installers. Developed on Windows 11; the macOS and Linux packages are built
 > automatically but have not been tried yet.
 
@@ -77,7 +77,7 @@ statement for the signed programs is in [Privacy](#privacy) above.
 
 You need a recent stable Rust toolchain and, for now, a checkout of
 [Silverazo](https://github.com/btx-007/Silverazo) next to this repository: the shared `azo-*` crates are used
-from `../Silverazo/crates` (see `BUILD_PLAN.md` §2.2).
+from `../Silverazo/crates`.
 
 ```
 cargo build --release

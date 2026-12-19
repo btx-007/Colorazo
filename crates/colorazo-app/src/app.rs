@@ -19,9 +19,8 @@ use crate::render::{self, Display, Done, Histogram, Job, Source};
 use crate::tasks::{self, LoadedImage, Msg, Origin};
 use crate::tools::{self, Geo};
 use azo_ui::history::History;
-use azo_ui::view::{self, CompareMode, Layers, View, ZoomPref};
+use azo_ui::view::{self, CompareMode, Layers, View, ZoomMode, ZoomPref};
 use azo_ui::widgets::{paint_histogram, Edit};
-use colorazo_core::render::crop;
 use colorazo_core::space::enc3;
 use colorazo_core::{ImageE, Region, Settings};
 use crossbeam_channel::{Receiver, Sender};
@@ -35,6 +34,8 @@ use std::time::{Duration, Instant};
 const IDLE: Duration = Duration::from_millis(250);
 /// Largest region rendered at 1:1 for the detail view (pixels).
 const MAX_TILE_PIXELS: u64 = 16_000_000;
+/// The same limit in the full-screen preview, where the sharp render may take a moment longer.
+const MAX_TILE_PIXELS_FULLSCREEN: u64 = 64_000_000;
 
 /// The image being edited.
 struct Doc {
@@ -69,7 +70,7 @@ struct Parked {
 /// Screenshot mode for documentation and checks (`COLORAZO_SCREENSHOT=out.png`, optional
 /// `COLORAZO_PRESET=014` (or a recipe) and `COLORAZO_SELECT=1`, the 0-based section whose on-image tools to show): opens the
 /// image given on the command line, applies the preset, waits for the full preview, saves a screenshot of
-/// the window and quits. Several images on the command line all open (the strip shows them); the
+/// the window and quits. `COLORAZO_FULLSCREEN=1` shows the full-screen preview. Several images on the command line all open (the strip shows them); the
 /// screenshot waits until every one has arrived.
 struct Demo {
     shot: PathBuf,
@@ -104,11 +105,21 @@ struct Toast {
     until: Instant,
 }
 
+/// Compare mode and zoom (mode, value, centre) of the editor while the full-screen preview shows.
+struct EditorView {
+    compare: CompareMode,
+    mode: ZoomMode,
+    zoom: f32,
+    center: egui::Vec2,
+}
+
 pub struct ColorazoApp {
     settings: Settings,
     history: History<Settings>,
     panel: PanelState,
     view: View,
+    /// Full-screen preview: only the finished photo. Holds the view to go back to.
+    fullscreen: Option<EditorView>,
     doc: Option<Doc>,
     next_image_id: u64,
     generation: u64,
@@ -196,6 +207,7 @@ impl ColorazoApp {
             settings,
             panel: PanelState::default(),
             view: View::new(CompareMode::Single, ZoomPref::Fit),
+            fullscreen: None,
             doc: None,
             next_image_id: 1,
             generation: 0,
@@ -246,6 +258,34 @@ impl ColorazoApp {
         }
         app.open_paths(files);
         app
+    }
+
+    /// Starts or ends the full-screen preview: the finished photo alone on black, fitted to the screen.
+    /// Ending it restores the compare mode and the zoom.
+    fn set_fullscreen(&mut self, on: bool) {
+        if on == self.fullscreen.is_some() || (on && self.doc.is_none()) {
+            return;
+        }
+        if on {
+            self.fullscreen = Some(EditorView {
+                compare: self.view.compare,
+                mode: self.view.mode,
+                zoom: self.view.zoom,
+                center: self.view.center,
+            });
+            self.view.compare = CompareMode::Single;
+            self.view.set_fit();
+            self.toast(tr("toast.fullscreen"), false);
+        } else if let Some(v) = self.fullscreen.take() {
+            self.view.compare = v.compare;
+            self.view.mode = v.mode;
+            self.view.zoom = v.zoom;
+            self.view.center = v.center;
+        }
+        // The sharp render has another size now.
+        self.tile_requested = None;
+        self.ctx
+            .send_viewport_cmd(egui::ViewportCommand::Fullscreen(on));
     }
 
     fn toast(&mut self, text: impl Into<String>, error: bool) {
@@ -652,6 +692,7 @@ impl ColorazoApp {
 
     /// After Apply/Cancel in linked mode: back to the tray if it is on, else minimise.
     fn send_to_background(&mut self) {
+        self.set_fullscreen(false);
         if self.tray.is_some() {
             crate::tray::hide();
         } else {
@@ -1117,9 +1158,9 @@ impl ColorazoApp {
                     generation,
                     region,
                     after,
+                    before,
                 } => {
                     let Some(doc) = &mut self.doc else { continue };
-                    let before = Display::of(&crop(&doc.src.full, region));
                     let a =
                         self.ctx
                             .load_texture("tile", after.color_image(), TextureOptions::LINEAR);
@@ -1177,8 +1218,15 @@ impl ColorazoApp {
         }
         let proxy_scale = doc.src.proxy.w as f32 / doc.src.full.w as f32;
         let region = self.view.visible_region();
+        let (limit, max_side) = if self.fullscreen.is_some() {
+            // Shrunk to the pixels on screen: sharp, and small enough for the graphics card.
+            let side = region.w.max(region.h) as f32 * self.view.zoom.min(1.0);
+            (MAX_TILE_PIXELS_FULLSCREEN, Some(side.ceil() as u32))
+        } else {
+            (MAX_TILE_PIXELS, None)
+        };
         let detail = self.view.zoom > proxy_scale * 1.05
-            && (region.w as u64 * region.h as u64) <= MAX_TILE_PIXELS
+            && (region.w as u64 * region.h as u64) <= limit
             && region.w > 0
             && region.h > 0;
         if detail
@@ -1191,6 +1239,7 @@ impl ColorazoApp {
                 src: doc.src.clone(),
                 settings: self.settings.clone(),
                 region,
+                max_side,
             });
         }
     }
@@ -1199,6 +1248,18 @@ impl ColorazoApp {
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
         let typing = ctx.text_edit_focused();
+        let full = self.fullscreen.is_some();
+        // F or F11 starts and ends the full-screen preview; Esc ends it. A dialog keeps its own keys.
+        if !self.dialog_open()
+            && ctx.input_mut(|i| {
+                i.consume_key(Modifiers::NONE, Key::F11)
+                    || (!typing && i.consume_key(Modifiers::NONE, Key::F))
+                    || (full && i.consume_key(Modifiers::NONE, Key::Escape))
+            })
+        {
+            self.set_fullscreen(!full);
+            return;
+        }
         let (save_as, save) = ctx.input_mut(|i| {
             (
                 i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::S),
@@ -1234,8 +1295,9 @@ impl ColorazoApp {
         if esc {
             self.panel.tool = None;
         }
-        // Local adjustments of the focused filter: Delete, M, Ctrl+C / Ctrl+V, Esc.
-        if !self.dialog_open() {
+        // Local adjustments of the focused filter: Delete, M, Ctrl+C / Ctrl+V, Esc. They are invisible in
+        // full screen, so their keys pause there.
+        if !self.dialog_open() && !full {
             if let Some(uid) = self.panel.local.filter {
                 if let Some(f) = self.settings.find_mut(uid) {
                     let skip = self.prefs.skip_local_delete_confirm;
@@ -1392,6 +1454,17 @@ impl ColorazoApp {
                 if ui.button("100 %").clicked() {
                     self.view.set_percent(100.0);
                 }
+                ui.separator();
+                if ui
+                    .add_enabled(
+                        self.doc.is_some(),
+                        egui::Button::new(format!("{}  (F)", tr("menu.fullscreen"))),
+                    )
+                    .clicked()
+                {
+                    ui.close();
+                    self.set_fullscreen(true);
+                }
             });
             ui.menu_button(tr("menu.help"), |ui| {
                 if ui.button(tr("menu.user_guide")).clicked() {
@@ -1427,6 +1500,13 @@ impl ColorazoApp {
             }
             if ui.button("1:1").clicked() {
                 self.view.set_percent(100.0);
+            }
+            if ui
+                .add_enabled(self.doc.is_some(), egui::Button::new("⛶"))
+                .on_hover_text(format!("{}  (F)", tr("menu.fullscreen")))
+                .clicked()
+            {
+                self.set_fullscreen(true);
             }
             ui.separator();
             if ui
@@ -1589,6 +1669,7 @@ impl ColorazoApp {
     }
 
     fn image_view(&mut self, ui: &mut egui::Ui) {
+        let full = self.fullscreen.is_some();
         let quick = ui.input(|i| i.key_down(Key::Backslash)) && !ui.ctx().text_edit_focused();
         let out = match &self.doc {
             None => view::show(ui, &mut self.view, None),
@@ -1604,14 +1685,18 @@ impl ColorazoApp {
                     tile,
                     overlay: None,
                     quick_before: quick,
-                    bg: Color32::from_gray(40),
+                    bg: if full {
+                        Color32::BLACK
+                    } else {
+                        Color32::from_gray(40)
+                    },
                     info: String::new(),
                 };
                 view::show(ui, &mut self.view, Some(layers))
             }
         };
         // Several open images: their thumbnails at the bottom of the view.
-        if self.others.len() + usize::from(self.doc.is_some()) > 1 {
+        if !full && self.others.len() + usize::from(self.doc.is_some()) > 1 {
             if let Some(i) = self.image_strip(ui, ui.max_rect()) {
                 self.switch_to(i);
             }
@@ -1620,6 +1705,10 @@ impl ColorazoApp {
         if key != self.last_view {
             self.last_view = key;
             self.view_changed_at = Instant::now();
+        }
+        // The full-screen preview shows only the photo, without tools and handles.
+        if full {
+            return;
         }
         // On-image tools over the "after" image.
         let Some(doc) = &self.doc else { return };
@@ -1886,6 +1975,12 @@ impl ColorazoApp {
 }
 
 impl ColorazoApp {
+    /// The sharp render of the current settings has arrived (full-screen screenshots wait for it).
+    fn sharp_tile_ready(&self) -> bool {
+        let tile = self.doc.as_ref().and_then(|d| d.tile.as_ref());
+        tile.is_some_and(|t| t.0 == self.generation)
+    }
+
     fn demo_tick(&mut self, ctx: &egui::Context) {
         let Some(mut d) = self.demo.take() else {
             return;
@@ -1919,6 +2014,9 @@ impl ColorazoApp {
                         .iter()
                         .copied()
                         .find(|k| k.id() == id);
+                }
+                if std::env::var_os("COLORAZO_FULLSCREEN").is_some() {
+                    self.set_fullscreen(true);
                 }
                 if let Some(i) = d.select {
                     self.panel.selected = self.settings.stack.get(i).map(|f| f.uid);
@@ -1960,7 +2058,8 @@ impl ColorazoApp {
             }
             1 if self.shown_generation == self.generation
                 && !self.needs_full
-                && self.thumbs.idle() =>
+                && self.thumbs.idle()
+                && (self.fullscreen.is_none() || self.sharp_tile_ready()) =>
             {
                 d.frames += 1;
                 // Messages would cover the image strip.
@@ -2017,6 +2116,7 @@ impl eframe::App for ColorazoApp {
             self.send_to_background();
         }
         if ctx.input(|i| i.viewport().close_requested()) && self.tray.is_some() && !self.quitting {
+            self.set_fullscreen(false);
             // "Keep running in the notification area": closing only hides the window.
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             crate::tray::hide();
@@ -2036,19 +2136,24 @@ impl eframe::App for ColorazoApp {
         }
         self.panel.local.focus(self.panel.selected);
         self.ai_tick();
-        egui::Panel::top("menu").show(ui, |ui| self.menu(ui));
-        egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
-        egui::Panel::bottom("status")
-            .exact_size(30.0)
-            .show(ui, |ui| self.bottom_bar(ui));
-        egui::Panel::left("left")
-            .exact_size(300.0)
-            .resizable(false)
-            .show(ui, |ui| self.left_panel(ui));
-        egui::Panel::right("right")
-            .exact_size(360.0)
-            .resizable(false)
-            .show(ui, |ui| self.right_panel(ui));
+        if self.doc.is_none() {
+            self.set_fullscreen(false);
+        }
+        if self.fullscreen.is_none() {
+            egui::Panel::top("menu").show(ui, |ui| self.menu(ui));
+            egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
+            egui::Panel::bottom("status")
+                .exact_size(30.0)
+                .show(ui, |ui| self.bottom_bar(ui));
+            egui::Panel::left("left")
+                .exact_size(300.0)
+                .resizable(false)
+                .show(ui, |ui| self.left_panel(ui));
+            egui::Panel::right("right")
+                .exact_size(360.0)
+                .resizable(false)
+                .show(ui, |ui| self.right_panel(ui));
+        }
         egui::CentralPanel::no_frame().show(ui, |ui| self.image_view(ui));
         // Leaving every hovered entry (`None`) renders the current settings again.
         let h = self.frame_hover.take();

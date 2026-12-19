@@ -10,7 +10,7 @@
 //! output of filter k − 1. All pixel math is in `colorazo-core`.
 
 use colorazo_core::cache::StackCache;
-use colorazo_core::render::{render_cached, render_region, RenderCtx};
+use colorazo_core::render::{crop, render_cached, render_region, RenderCtx};
 use colorazo_core::space::{lin3, luma, oklab};
 use colorazo_core::{ImageE, Region, Settings};
 use crossbeam_channel::{Receiver, Sender};
@@ -143,6 +143,9 @@ pub enum Job {
         src: Arc<Source>,
         settings: Settings,
         region: Region,
+        /// Shrink the finished render to this long edge (the full-screen preview shows more pixels than
+        /// the screen has). `None` = keep 1:1.
+        max_side: Option<u32>,
     },
     /// A left-panel thumbnail; `key` comes back unchanged.
     Thumb {
@@ -168,6 +171,8 @@ pub enum Done {
         generation: u64,
         region: Region,
         after: Display,
+        /// The same region of the original.
+        before: Display,
     },
     Thumb {
         image_id: u64,
@@ -262,7 +267,14 @@ impl Worker {
         Display::of(&self.thumb.render(src, &src.thumb, s))
     }
 
-    fn tile(&mut self, src: &Source, s: &Settings, region: Region) -> Display {
+    /// A region of the full image, after and before, shrunk to `max_side` if it is larger.
+    fn tile(
+        &mut self,
+        src: &Source,
+        s: &Settings,
+        region: Region,
+        max_side: Option<u32>,
+    ) -> (Display, Display) {
         // Measurements come from the proxy render of the same settings.
         self.proxy.render(src, &src.proxy, s);
         let measured = self
@@ -270,7 +282,14 @@ impl Worker {
             .ctx
             .clone()
             .unwrap_or_else(|| RenderCtx::proxy(src.proxy.w, src.full.w));
-        Display::of(&render_region(&src.full, s, &measured, region))
+        let show = |img: ImageE| match max_side {
+            Some(m) if img.w.max(img.h) > m => Display::of(&img.downscale_to(m)),
+            _ => Display::of(&img),
+        };
+        (
+            show(render_region(&src.full, s, &measured, region)),
+            show(crop(&src.full, region)),
+        )
     }
 }
 
@@ -409,14 +428,17 @@ pub fn spawn(on_done: impl Fn() + Send + 'static) -> (Sender<Job>, Receiver<Done
                         src,
                         settings,
                         region,
+                        max_side,
                     }) => {
                         if generation < w.latest_generation {
                             continue;
                         }
+                        let (after, before) = w.tile(&src, &settings, region, max_side);
                         Done::Tile {
                             generation,
                             region,
-                            after: w.tile(&src, &settings, region),
+                            after,
+                            before,
                         }
                     }
                     Some(Job::Thumb { src, key, settings }) => Done::Thumb {
@@ -514,6 +536,27 @@ mod tests {
         });
         assert!(matches!(q.next(), Some(Job::Thumb { key, .. }) if key == "c"));
         assert!(q.is_empty());
+    }
+
+    /// The full-screen preview: the whole photo rendered at full size, then shrunk to the screen.
+    #[test]
+    fn tiles_shrink_to_the_screen() {
+        let src = source(96, 64);
+        let mut s = Settings::default();
+        s.add(FilterKind::Vignette).unwrap();
+        let all = Region {
+            x: 0,
+            y: 0,
+            w: 96,
+            h: 64,
+        };
+        let mut w = Worker::new();
+        let (a, b) = w.tile(&src, &s, all, None);
+        assert_eq!([a.w, a.h, b.w, b.h], [96, 64, 96, 64]);
+        let (a, b) = w.tile(&src, &s, all, Some(48));
+        assert_eq!([a.w, a.h, b.w, b.h], [48, 32, 48, 32]);
+        // Never enlarged.
+        assert_eq!(w.tile(&src, &s, all, Some(500)).0.w, 96);
     }
 
     /// The pipette of filter k sees the output of the filters above it, not its own result.

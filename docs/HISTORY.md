@@ -267,6 +267,14 @@ Still open:
 - First public release (`v0.1.0`): phases 0–10 plus Dodge & Burn (filter 64) and Light Shaping (filter 65),
   both tried by the user in the installed app. Built together with Silverazo 0.3.1 (same shared crates).
 
+## Full-screen preview (2026-12-19)
+
+- `F` / `F11`, View › Full screen or ⛶ in the toolbar; `Esc` or `F` ends it. Only the finished photo on black; the
+  compare view and zoom come back afterwards. Same as in Silverazo 0.3.2 (user's idea). Not released yet.
+- The photo is rendered from the full-size image (up to 64 MP) and shrunk to the screen, so it is sharper than the
+  1600 px preview. The original's matching detail is now cut out in the render worker, not in the window.
+- Screenshot mode: `COLORAZO_FULLSCREEN=1`.
+
 ## Ideas for after phase 10
 
 - **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their

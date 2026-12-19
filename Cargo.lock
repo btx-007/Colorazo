@@ -663,7 +663,7 @@ dependencies = [
 
 [[package]]
 name = "colorazo-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -691,7 +691,7 @@ dependencies = [
 
 [[package]]
 name = "colorazo-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "azo-io",
@@ -704,7 +704,7 @@ dependencies = [
 
 [[package]]
 name = "colorazo-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "azo-core",
  "libm",
@@ -714,7 +714,7 @@ dependencies = [
 
 [[package]]
 name = "colorazo-filter"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "colorazo-core",
  "libm",
@@ -725,7 +725,7 @@ dependencies = [
 
 [[package]]
 name = "colorazo-launch"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "azo-link",
  "winresource",

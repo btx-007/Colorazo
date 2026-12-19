@@ -270,10 +270,15 @@ Still open:
 ## Full-screen preview (2026-12-19)
 
 - `F` / `F11`, View › Full screen or ⛶ in the toolbar; `Esc` or `F` ends it. Only the finished photo on black; the
-  compare view and zoom come back afterwards. Same as in Silverazo 0.3.2 (user's idea). Not released yet.
+  compare view and zoom come back afterwards. Same as in Silverazo 0.3.2 (user's idea). Released in 0.1.1.
 - The photo is rendered from the full-size image (up to 64 MP) and shrunk to the screen, so it is sharper than the
   1600 px preview. The original's matching detail is now cut out in the render worker, not in the window.
 - Screenshot mode: `COLORAZO_FULLSCREEN=1`.
+
+## Release 0.1.1 (2026-12-19)
+
+- Full-screen preview, and a Dodge & Burn slider in the PhotoCraft plug-in (plus `--dodge-burn` in the CLI). Built
+  with the shared crates of Silverazo 0.3.2.
 
 ## Ideas for after phase 10
 

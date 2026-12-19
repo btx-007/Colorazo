@@ -16,7 +16,9 @@
 //! the canvas, which is how `colorazo-cli apply --lite` renders, so the plug-in and the CLI agree.
 //!
 //! The sliders ([`LiteParams`]) start from the preset and adjust it: Strength mixes the result with the
-//! original, and Saturation / Warmth / Contrast add a Global Adjustments filter at the end of the stack.
+//! original, Dodge & Burn adds that filter (burn = dodge = the slider, its other values at their defaults),
+//! and Saturation / Warmth / Contrast add a Global Adjustments filter at the end of the stack. Light
+//! Shaping is not offered: it needs surroundings of hundreds of pixels, far more than a tile's border.
 
 use crate::presets::builtin::{self, BuiltinPreset, PRESETS};
 use crate::registry::{FilterKind, FilterParams};
@@ -38,6 +40,8 @@ pub const OVERLAP: u32 = 64;
 pub const STRENGTH_RANGE: Range = Range::new(0.0, 100.0, 100.0);
 /// Saturation, warmth and contrast added at the end (Global Adjustments sliders), %.
 pub const ADJUST_RANGE: Range = SIGNED_RANGE;
+/// Dodge & Burn: burn and dodge strength, % (0 = off).
+pub const DODGE_BURN_RANGE: Range = Range::new(0.0, 100.0, 0.0);
 
 /// The plug-in's parameters, as PhotoCraft sends them (missing ones take their defaults).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -49,6 +53,8 @@ pub struct LiteParams {
     pub saturation: f32,
     pub warmth: f32,
     pub contrast: f32,
+    /// Dodge & Burn strength (0 = off).
+    pub dodge_burn: f32,
 }
 
 impl Default for LiteParams {
@@ -59,6 +65,7 @@ impl Default for LiteParams {
             saturation: ADJUST_RANGE.default,
             warmth: ADJUST_RANGE.default,
             contrast: ADJUST_RANGE.default,
+            dodge_burn: DODGE_BURN_RANGE.default,
         }
     }
 }
@@ -127,6 +134,16 @@ impl LiteParams {
         if !settings_are_safe(&s) {
             return Err(LiteError::Look);
         }
+        let db = DODGE_BURN_RANGE.clamp(self.dodge_burn);
+        if db > 0.0 {
+            let p = crate::settings::dodge_burn::Params {
+                burn: db,
+                dodge: db,
+                ..Default::default()
+            };
+            // As for the sliders below: a full stack leaves no slot (no built-in preset comes close).
+            let _ = s.push(FilterParams::DodgeBurn(p));
+        }
         let adj = [self.saturation, self.warmth, self.contrast].map(|v| ADJUST_RANGE.clamp(v));
         if adj.iter().any(|&v| v != 0.0) {
             let mut g = crate::settings::global::Params::default();
@@ -150,7 +167,9 @@ impl LiteParams {
 fn blur_count(k: FilterKind) -> u32 {
     match k {
         FilterKind::Halation | FilterKind::SoftFocus => 3,
-        FilterKind::Infrared | FilterKind::DeepContrast => 2,
+        // Dodge & Burn: the spot blur and the soft-selection blur (σ/4). Counting two equal blurs
+        // over-estimates its reach, which is the safe side for the cap.
+        FilterKind::Infrared | FilterKind::DeepContrast | FilterKind::DodgeBurn => 2,
         _ => 1,
     }
 }
@@ -374,6 +393,27 @@ mod tests {
     }
 
     #[test]
+    fn dodge_burn_slider_adds_the_filter_and_fits_the_border() {
+        let mut p = params("014");
+        let n = p.settings().unwrap().stack.len();
+        p.dodge_burn = 60.0;
+        let s = p.settings().unwrap();
+        assert_eq!(s.stack.len(), n + 1);
+        let FilterParams::DodgeBurn(db) = &s.stack[n].params else {
+            panic!("Dodge & Burn expected last");
+        };
+        assert_eq!((db.burn, db.dodge), (60.0, 60.0));
+        // On a large canvas its blurs are capped; the real reach (2σ + 2σ/4) still fits the border.
+        let short = 4000.0;
+        let cap = blur_cap(&s, short, OVERLAP).expect("capped on a large canvas");
+        let sigma = (db.size * short / 100.0).min(cap);
+        assert!(
+            gaussian_reach(sigma) + gaussian_reach(sigma / 4.0) <= blur_reach(&s, short, Some(cap)),
+            "Dodge & Burn reach counted too small"
+        );
+    }
+
+    #[test]
     fn sliders_add_a_global_adjustments_filter() {
         let mut p = params("000");
         assert!(p.settings().unwrap().stack.is_empty());
@@ -390,8 +430,13 @@ mod tests {
     fn tiles_match_the_whole_image() {
         let (w, h) = (300u32, 200u32);
         let img = photo(w, h);
-        for look in look_choices() {
-            let p = params(&look);
+        let with_db = ["000", "014", "030"].map(|l| (l.to_string(), 70.0));
+        let cases = look_choices().into_iter().map(|l| (l, 0.0)).chain(with_db);
+        for (look, db) in cases {
+            let p = LiteParams {
+                dodge_burn: db,
+                ..params(&look)
+            };
             let whole = render_whole(&img, &p).unwrap();
             let (tw, th, o) = (128i64, 64i64, OVERLAP as i64);
             let mut ty = 0;

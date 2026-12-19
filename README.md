@@ -125,8 +125,9 @@ is written down in Silverazo's
 ### Filter plug-in
 
 `plugins/colorazo-filter` is a small WebAssembly filter, **Colorazo**, that runs inside PhotoCraft with no
-Colorazo window: pick one of 35 presets, then adjust strength, saturation, warmth and contrast. It is a lighter
-version of the editor: no presets that need the whole image at once, no local adjustments, and on very large
+Colorazo window: pick one of 35 presets, then adjust strength, saturation, warmth, contrast and Dodge & Burn. It is
+a lighter version of the editor: no presets that need the whole image at once, no Light Shaping, no local
+adjustments, and on very large
 images the widest blurs are reduced so that PhotoCraft's tiles fit together seamlessly.
 
 ```

@@ -84,6 +84,7 @@ pub fn manifest() -> String {
         ("saturation", number(ADJUST_RANGE)),
         ("warmth", number(ADJUST_RANGE)),
         ("contrast", number(ADJUST_RANGE)),
+        ("dodge_burn", number(lite::DODGE_BURN_RANGE)),
     ];
     let params: Vec<String> = params
         .iter()

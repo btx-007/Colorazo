@@ -3,7 +3,7 @@
 //! ```text
 //! colorazo-cli apply --in a.tif --out b.tif [--preset "014 Teal & Orange"] [--settings s.json]
 //!                    [--depth 8|16] [--quality 90]
-//!                    [--lite [--strength 100] [--saturation 0] [--warmth 0] [--contrast 0]]
+//!                    [--lite [--strength 100] [--saturation 0] [--warmth 0] [--contrast 0] [--dodge-burn 0]]
 //! colorazo-cli list                      # filters with their looks, and the built-in presets
 //! ```
 //!
@@ -91,6 +91,9 @@ enum Cmd {
             allow_hyphen_values = true
         )]
         contrast: f32,
+        /// Plug-in slider: Dodge & Burn strength, 0..100, 0 = off (with --lite).
+        #[arg(long, default_value_t = 0.0, requires = "lite")]
+        dodge_burn: f32,
     },
     /// Lists the filters with their looks, and the built-in presets.
     List,
@@ -110,6 +113,7 @@ fn main() -> Result<()> {
             saturation,
             warmth,
             contrast,
+            dodge_burn,
         } => {
             let lite = lite
                 .then(|| -> Result<LiteParams> {
@@ -122,6 +126,7 @@ fn main() -> Result<()> {
                         saturation,
                         warmth,
                         contrast,
+                        dodge_burn,
                     })
                 })
                 .transpose()?;

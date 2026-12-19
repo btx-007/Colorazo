@@ -395,6 +395,20 @@ fn profile_cost() {
     for (c, look) in all.iter().take(10) {
         println!("  {look}: {c:.0}");
     }
+    // The Dodge & Burn slider on top of the neutral look and of the most expensive one.
+    let with_db = |params: &str| {
+        params.replacen(
+            "\"contrast\":0.0}",
+            "\"contrast\":0.0,\"dodge_burn\":70.0}",
+            1,
+        )
+    };
+    println!("dodge & burn 70 on neutral: {:.0}", cost(&with_db(&base)));
+    let worst = &all[0].1;
+    println!(
+        "dodge & burn 70 on {worst}: {:.0}",
+        cost(&with_db(&params_json(worst, &tile)))
+    );
     // Every filter of every look, alone.
     let mut parts: Vec<String> = colorazo_core::presets::builtin::PRESETS
         .iter()

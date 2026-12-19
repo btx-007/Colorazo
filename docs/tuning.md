@@ -238,3 +238,14 @@ margin cap went from 25 % to 100 % of the short side for it (`render::tile_margi
     18 MP. The desktop editor has no limit.
   - The speed guard in `wasm_module.rs` is 14,000 per tile pixel.
 
+
+## Plug-in: Dodge & Burn slider, no Light Shaping (2026-12-18)
+
+- The PhotoCraft plug-in has a **Dodge & Burn** slider (0–100, default 0 = off). It sets burn = dodge = the slider;
+  size and threshold stay at their defaults. Its two blurs (σ, then σ/4) count in the tile-border blur cap, so on
+  very large photos the spots it looks at are a little smaller than in the editor, as for the other wide blurs.
+- Cost in the wasm plug-in (512 × 256 test picture): neutral 191 → 3,053 instructions per pixel; on the most expensive look (039 Night Walk) 12,283 → 15,121. The slider adds the filter after the preset, before the Saturation / Warmth / Contrast filter.
+  On the slowest looks this moves the 60-second limit from about 18 to about 15 megapixels.
+- **Light Shaping is left out of the plug-in.** Its reach is 9 × its size (45 % of the short side at the default),
+  far beyond PhotoCraft's tile border (at most 256 px, 64 px used); capped to fit, it would be a different,
+  much smaller effect.

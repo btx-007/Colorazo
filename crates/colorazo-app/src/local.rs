@@ -71,7 +71,7 @@ pub struct LocalUi {
     /// The filter (uid) whose adjustments `selected`, `tool` and the dots on the image belong to.
     pub filter: Option<u32>,
     pub selected: Option<usize>,
-    /// Armed U-point tool (stays armed for several placements) and whether it makes neutral ones.
+    /// Armed placing tool (stays armed for several placements).
     pub tool: Option<LocalTool>,
     /// Polygon being drawn.
     pub draft: Vec<[f32; 2]>,

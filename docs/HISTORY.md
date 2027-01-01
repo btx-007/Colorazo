@@ -303,3 +303,7 @@ Still open:
   with its own looks and tests. **It must also be available in Silverazo** (user, 2026-12-17), so its pixel
   maths goes into the shared `azo-core` crate (made in the Silverazo repository, §2.2), and each app adds it to
   its own filter list: in Colorazo as a stack filter, in Silverazo as a filter working on the B&W image.
+
+## Release 0.1.3 (2027-01-01)
+
+- The linked start works with PhotoCraft 0.25 (fixed in the shared `azo-link`).

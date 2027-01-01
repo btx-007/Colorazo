@@ -137,7 +137,7 @@ pub fn open_file(path: PathBuf, add: bool) -> Result<Msg> {
 pub fn fetch_from_photocraft() -> Result<Msg> {
     let cfg = LinkConfig::load();
     let f = azo_link::fetch_active(&cfg, &COLORAZO)?;
-    let l = azo_io::load_with(&f.path, Transfer::Encoded)?;
+    let l = azo_io::load_as_stored(&f.path, Transfer::Encoded)?;
     let name = format!("{} (PhotoCraft)", f.doc_name);
     Ok(loaded(l, name, Origin::PhotoCraft(f)))
 }

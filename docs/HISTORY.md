@@ -288,6 +288,12 @@ Still open:
   Advanced; 7 looks; categories Basic, Color,
   Light. Rules, no AI model. Not in the PhotoCraft plug-in (needs the whole photo).
 - Sample: `samples/auto_enhance/compare.jpg`.
+- Two free portraits led to the Photo Type menu: skin and landscapes want opposite things. Tried by the user in the app.
+
+## Release 0.1.2 (2027-01-01)
+
+- Auto Enhance (filter 66) with its Photo Type menu.
+- Photos taken with the camera on its side open upright (fixed in the shared `azo-io`).
 
 ## Ideas for after phase 10
 

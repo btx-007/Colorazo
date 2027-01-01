@@ -284,7 +284,8 @@ Still open:
 
 - Filter 66 **Auto Enhance** (`auto_enhance`), the user's idea: one slider that makes a photo look better. It
   measures the photo, decides how much light, contrast, haze removal, detail and colour it needs, and applies all of
-  it at once. Strength 50 = as measured; Light, Color and Detail under Advanced; 5 looks; categories Basic, Color,
+  it at once. Strength 50 = as measured; Photo Type General / Landscape / Portrait; Light, Color and Detail under
+  Advanced; 7 looks; categories Basic, Color,
   Light. Rules, no AI model. Not in the PhotoCraft plug-in (needs the whole photo).
 - Sample: `samples/auto_enhance/compare.jpg`.
 

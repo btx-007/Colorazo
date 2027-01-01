@@ -207,7 +207,10 @@ developments of RAW files. What the photos changed:
 - Two CC0 portraits (not committed), one pale, one darker. The darker one was fine at once. On the pale face pores,
   spots and noise stood out and the eye area turned yellow: fine texture of skin-coloured areas is no longer
   strengthened (edges are), and pale yellowish colours get less extra colour. The price: autumn leaves and dry grass
-  gain a little less colour than before.
+  gain a little less colour.
+- Hence the **Photo Type** menu (`Recipe::for_type`): Landscape drops the care for skin and adds detail, haze removal
+  and sky (×1.25, ×1.25, 0.8); Portrait halves contrast and detail, nearly leaves sky and haze alone and guards
+  coarser skin texture too. General lies between them.
 
 ## Phase 9 (WASM filter plug-in)
 

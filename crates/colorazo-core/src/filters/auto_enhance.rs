@@ -11,7 +11,7 @@
 
 use super::{compose, FilterCtx};
 use crate::registry::FilterInfo;
-use crate::settings::auto_enhance::Params;
+use crate::settings::auto_enhance::{Params, PhotoType};
 use crate::space::{
     chroma_hue, fit, from_oklab, hue_window, map_image, oklab, split_oklab, to_encoded, to_linear,
     ImageE,
@@ -31,7 +31,15 @@ pub const INFO: FilterInfo = FilterInfo {
     // The decision needs the whole photo; PhotoCraft's plug-ins only see tiles.
     plugin_safe: false,
     needs_stats: true,
-    looks: &["Standard", "Gentle", "Strong", "Light Only", "Color Only"],
+    looks: &[
+        "Standard",
+        "Gentle",
+        "Strong",
+        "Light Only",
+        "Color Only",
+        "Landscape",
+        "Portrait",
+    ],
 };
 
 pub fn look(n: usize) -> Option<Params> {
@@ -50,6 +58,14 @@ pub fn look(n: usize) -> Option<Params> {
         4 => Params {
             light: -100.0,
             detail: -100.0,
+            ..d
+        },
+        5 => Params {
+            photo_type: PhotoType::Landscape,
+            ..d
+        },
+        6 => Params {
+            photo_type: PhotoType::Portrait,
             ..d
         },
         _ => return None,
@@ -208,6 +224,9 @@ pub struct Recipe {
     pub sky: f32,
     /// Share of the colour cast that is removed.
     pub cast: f32,
+    /// Care for skin-coloured areas: 0 = none, 1 = their fine texture is not strengthened, 2 = nor is
+    /// their coarser texture.
+    pub skin: f32,
 }
 
 impl Recipe {
@@ -247,6 +266,35 @@ impl Recipe {
                 * lerp(1.0, 0.4, warm)
                 * smooth(0.008, 0.02, size)
                 * smooth(0.1, 0.4, a.neutral),
+            skin: 1.0,
+        }
+    }
+
+    /// The recipe for a kind of photo.
+    pub fn for_type(self, t: PhotoType) -> Self {
+        match t {
+            PhotoType::General => self,
+            PhotoType::Landscape => Self {
+                detail: self.detail * 1.25,
+                haze: self.haze * 1.25,
+                vibrance: self.vibrance * 1.15,
+                sky: 0.8,
+                skin: 0.0,
+                ..self
+            },
+            PhotoType::Portrait => Self {
+                // Hard contrast deepens the shadows under the eyes and burns out foreheads.
+                black: self.black * 0.6,
+                white: 1.0 - (1.0 - self.white) * 0.7,
+                contrast: self.contrast * 0.5,
+                shadows: self.shadows + 0.06,
+                detail: self.detail * 0.5,
+                haze: self.haze * 0.4,
+                vibrance: self.vibrance * 0.7,
+                sky: 0.2,
+                skin: 2.0,
+                ..self
+            },
         }
     }
 
@@ -264,6 +312,7 @@ impl Recipe {
             vibrance: self.vibrance * color,
             sky: (self.sky * color).min(1.0),
             cast: (self.cast * color).min(0.9),
+            skin: self.skin,
         }
     }
 
@@ -316,7 +365,9 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, stats: Option<&Stats>) -
     let a = stats
         .and_then(Analysis::from_stats)
         .unwrap_or_else(|| Analysis::of(img));
-    let r = Recipe::from(&a).scaled(light, color, detail);
+    let r = Recipe::from(&a)
+        .for_type(p.photo_type)
+        .scaled(light, color, detail);
 
     // 1. Colour cast: shifts nearly neutral colours back, strong colours less.
     let mut cur = if r.cast > 0.01 {
@@ -352,7 +403,10 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, stats: Option<&Stats>) -
             let size = d.abs();
             let extra = 1.0 + r.detail * smooth(0.1, 0.4, b0) * smooth(0.004, 0.02, size);
             // On skin, pores and noise are not strengthened at all, only real edges (eyes, lips, hair).
-            let fine = skin_weight(ab[start + j], b0) * (1.0 - smooth(0.04, 0.10, size));
+            let wide = r.skin.max(1.0);
+            let fine = r.skin.min(1.0)
+                * skin_weight(ab[start + j], b0)
+                * (1.0 - smooth(0.04 * wide, 0.10 * wide, size));
             let gain = lerp(follow * extra, (follow * extra).min(0.95), fine);
             *v = clamp01(b1 + d * gain);
         }
@@ -402,8 +456,9 @@ fn chroma_gain(r: &Recipe, ab: [f32; 2], l0: f32, l1: f32) -> f32 {
     let coloured = smooth(0.004, 0.025, c);
     // Skin turns orange, grass neon and sky electric quickly.
     // Pale skin reaches further into yellow (around the eyes) than colourful things of that hue.
-    let skin = (0.6 * hue_window(h, 50.0, 30.0, 15.0))
-        .max(0.75 * hue_window(h, 70.0, 60.0, 20.0) * (1.0 - smooth(0.05, 0.09, c)));
+    let skin = (0.6 * hue_window(h, 50.0, 30.0, 15.0)).max(
+        0.75 * r.skin.min(1.0) * hue_window(h, 70.0, 60.0, 20.0) * (1.0 - smooth(0.05, 0.09, c)),
+    );
     let care = (1.0 - skin)
         * (1.0 - 0.45 * hue_window(h, 130.0, 40.0, 20.0))
         * (1.0 - 0.6 * hue_window(h, 250.0, 40.0, 20.0));
@@ -532,6 +587,26 @@ mod tests {
         let (skin, wall) = (texture([0.72, 0.56, 0.48]), texture([0.48, 0.62, 0.64]));
         assert!(skin < 1.05, "skin: texture x {skin}");
         assert!(wall > skin + 0.15, "wall {wall}, skin {skin}");
+    }
+
+    /// The menu does what it says: most contrast for landscapes, least for portraits.
+    #[test]
+    fn photo_types_differ_in_the_right_order() {
+        let img = scene(0.3, 0.7, 0.6);
+        let contrast = |photo_type| {
+            let p = Params {
+                photo_type,
+                ..Params::default()
+            };
+            tone(&run(&FilterParams::AutoEnhance(p), &img)).1
+        };
+        let [g, l, p] = [
+            PhotoType::General,
+            PhotoType::Landscape,
+            PhotoType::Portrait,
+        ]
+        .map(contrast);
+        assert!(l > g && g > p && p > tone(&img).1, "{l} {g} {p}");
     }
 
     /// Lighter stays lighter, for every strength.

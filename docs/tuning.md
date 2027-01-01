@@ -204,7 +204,10 @@ developments of RAW files. What the photos changed:
 - Neon grass, electric skies and yellow lamps: less extra colour for greens, blues, skin and very bright pixels.
 - Grey skies turned violet: at most 35 % of a colour cast is removed, warm casts even less.
 - Speckled flat skies: the faintest details (below about 0.01 `L`) are not strengthened.
-- Skin could only be judged by its hue: the test photos had no portraits.
+- Two CC0 portraits (not committed), one pale, one darker. The darker one was fine at once. On the pale face pores,
+  spots and noise stood out and the eye area turned yellow: fine texture of skin-coloured areas is no longer
+  strengthened (edges are), and pale yellowish colours get less extra colour. The price: autumn leaves and dry grass
+  gain a little less colour than before.
 
 ## Phase 9 (WASM filter plug-in)
 

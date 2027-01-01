@@ -349,8 +349,12 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, stats: Option<&Stats>) -
             // details (noise).
             let follow = (b1 / b0.max(0.05)).clamp(0.7, 1.5);
             let d = v0 - b0;
-            let extra = 1.0 + r.detail * smooth(0.1, 0.4, b0) * smooth(0.004, 0.02, d.abs());
-            *v = clamp01(b1 + d * follow * extra);
+            let size = d.abs();
+            let extra = 1.0 + r.detail * smooth(0.1, 0.4, b0) * smooth(0.004, 0.02, size);
+            // On skin, pores and noise are not strengthened at all, only real edges (eyes, lips, hair).
+            let fine = skin_weight(ab[start + j], b0) * (1.0 - smooth(0.04, 0.10, size));
+            let gain = lerp(follow * extra, (follow * extra).min(0.95), fine);
+            *v = clamp01(b1 + d * gain);
         }
     });
     // 4. Colour.
@@ -373,6 +377,15 @@ pub fn apply(img: &ImageE, p: &Params, ctx: &FilterCtx, stats: Option<&Stats>) -
     compose(&cur, &out, &ab)
 }
 
+/// Skin-coloured, pale to dark. Sand, wood and stone can match too, so it only guards fine texture.
+fn skin_weight(ab: [f32; 2], l: f32) -> f32 {
+    let (c, h) = chroma_hue(ab[0], ab[1]);
+    hue_window(h, 50.0, 60.0, 25.0)
+        * smooth(0.008, 0.025, c)
+        * (1.0 - smooth(0.13, 0.18, c))
+        * smooth(0.25, 0.4, l)
+}
+
 /// Blue and light: sky (and bright water).
 fn sky_weight(ab: [f32; 2], l: f32) -> f32 {
     let (c, h) = chroma_hue(ab[0], ab[1]);
@@ -388,7 +401,10 @@ fn chroma_gain(r: &Recipe, ab: [f32; 2], l0: f32, l1: f32) -> f32 {
     let weak = 1.0 - smooth(0.06, 0.22, c);
     let coloured = smooth(0.004, 0.025, c);
     // Skin turns orange, grass neon and sky electric quickly.
-    let care = (1.0 - 0.6 * hue_window(h, 50.0, 30.0, 15.0))
+    // Pale skin reaches further into yellow (around the eyes) than colourful things of that hue.
+    let skin = (0.6 * hue_window(h, 50.0, 30.0, 15.0))
+        .max(0.75 * hue_window(h, 70.0, 60.0, 20.0) * (1.0 - smooth(0.05, 0.09, c)));
+    let care = (1.0 - skin)
         * (1.0 - 0.45 * hue_window(h, 130.0, 40.0, 20.0))
         * (1.0 - 0.6 * hue_window(h, 250.0, 40.0, 20.0));
     let glare = 1.0 - smooth(0.8, 0.97, l1);
@@ -490,6 +506,32 @@ mod tests {
             let lo = p.iter().fold(1.0f32, |a, b| a.min(*b));
             assert!(hi - lo < 2e-3, "{p:?}");
         }
+    }
+
+    /// Fine texture on skin is not strengthened; the same texture on a blue-green wall is.
+    #[test]
+    fn skin_stays_smooth() {
+        let texture = |c: [f32; 3]| {
+            let mut img = flat(300, 200, c);
+            for (i, p) in img.data.iter_mut().enumerate() {
+                let n = if (i * 7919) % 5 < 2 { 0.03 } else { -0.02 };
+                // The lower half runs from black to white, or the photo would count as hazy.
+                *p = if i < 300 * 100 {
+                    p.map(|v| v + n)
+                } else {
+                    [(i % 300) as f32 / 299.0; 3]
+                };
+            }
+            let out = enhance(&img, 50.0);
+            let rough = |im: &ImageE| -> f32 {
+                let w = im.data[..300 * 90].windows(2);
+                w.map(|w| (luma(w[1]) - luma(w[0])).abs()).sum()
+            };
+            rough(&out) / rough(&img)
+        };
+        let (skin, wall) = (texture([0.72, 0.56, 0.48]), texture([0.48, 0.62, 0.64]));
+        assert!(skin < 1.05, "skin: texture x {skin}");
+        assert!(wall > skin + 0.15, "wall {wall}, skin {skin}");
     }
 
     /// Lighter stays lighter, for every strength.

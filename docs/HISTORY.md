@@ -280,6 +280,14 @@ Still open:
 - Full-screen preview, and a Dodge & Burn slider in the PhotoCraft plug-in (plus `--dodge-burn` in the CLI). Built
   with the shared crates of Silverazo 0.3.2.
 
+## Auto Enhance (2027-01-01)
+
+- Filter 66 **Auto Enhance** (`auto_enhance`), the user's idea: one slider that makes a photo look better. It
+  measures the photo, decides how much light, contrast, haze removal, detail and colour it needs, and applies all of
+  it at once. Strength 50 = as measured; Light, Color and Detail under Advanced; 5 looks; categories Basic, Color,
+  Light. Rules, no AI model. Not in the PhotoCraft plug-in (needs the whole photo).
+- Sample: `samples/auto_enhance/compare.jpg`.
+
 ## Ideas for after phase 10
 
 - **Dodge & Burn filter** (user's idea, 2026-12-17): find small areas that are darker or brighter than their

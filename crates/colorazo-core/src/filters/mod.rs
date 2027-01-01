@@ -8,6 +8,7 @@
 //!
 //! plus its own tests. The `Params` structs live in [`crate::settings`].
 
+pub mod auto_enhance;
 pub mod autumn;
 pub mod bicolor;
 pub mod bicolor_custom;

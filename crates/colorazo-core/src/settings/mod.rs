@@ -7,6 +7,7 @@
 pub use azo_core::settings::Range;
 pub mod controls;
 
+pub mod auto_enhance;
 pub mod autumn;
 pub mod bicolor;
 pub mod bicolor_custom;

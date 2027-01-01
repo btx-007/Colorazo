@@ -235,6 +235,7 @@ registry! {
     // After phase 10: shared with Silverazo.
     DodgeBurn => dodge_burn,
     LightShaping => light_shaping,
+    AutoEnhance => auto_enhance,
 }
 
 #[cfg(test)]

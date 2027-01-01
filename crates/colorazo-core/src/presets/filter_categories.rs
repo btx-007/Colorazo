@@ -86,6 +86,7 @@ pub fn categories_of(kind: FilterKind) -> &'static [FilterCategory] {
         | "grain_profiles" | "old_photo" | "instant_transfer" | "halation" => &[Film],
         "dodge_burn" => &[Contrast, Detail, Tone],
         "light_shaping" => &[Light, Tone],
+        "auto_enhance" => &[Basic, Color, Light],
         "borders" => &[Film, Creative],
         "night" | "muted_morning" | "pastel" => &[Creative, Light],
         "sunlight" | "center_light" | "reflector" | "fog" | "grad_fog" | "grad_nd" => &[Light],

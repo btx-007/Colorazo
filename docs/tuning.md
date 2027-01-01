@@ -191,6 +191,21 @@ Oklab `L` (`filters::on_l`). For the plug-in's blur cap it counts as one blur re
 Shared maths; its constants are in Silverazo's `docs/tuning.md` ("Light Shaping"). Runs on Oklab `L`. The tile
 margin cap went from 25 % to 100 % of the short side for it (`render::tile_margin`).
 
+## Auto Enhance (filter 66)
+
+Not in the plan (user's idea, 2027-01-01). Measured on a copy with a long side of 512 px; the rules are in
+`Recipe::from`. Tuned by eye on 30 of the user's photos, then tried on 50 others (not committed), plus 6 flat
+developments of RAW files. What the photos changed:
+
+- Darkest areas went black: black point starts at `L` 0.13 and is only half applied, contrast is weaker below the
+  middle, shadows are always opened a little.
+- Foggy forests and nights lost their mood: brightening and shadow opening fade out with a dark middle tone (`day`);
+  a pale, colourless veil counts as fog and is only partly cleared.
+- Neon grass, electric skies and yellow lamps: less extra colour for greens, blues, skin and very bright pixels.
+- Grey skies turned violet: at most 35 % of a colour cast is removed, warm casts even less.
+- Speckled flat skies: the faintest details (below about 0.01 `L`) are not strengthened.
+- Skin could only be judged by its hue: the test photos had no portraits.
+
 ## Phase 9 (WASM filter plug-in)
 
 - **Lite pipeline** (`colorazo-core/src/lite.rs`). It is shared by the plug-in and `colorazo-cli apply --lite`.
